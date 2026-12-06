@@ -87,7 +87,9 @@ const server = http.createServer(async (req, res) => {
     const out = [];
     for (const it of items) {
       if (it.user_id !== USER.id) return send(res, 403, { code: "42501", message: "new row violates row-level security policy" });
-      const row = { id: it.id ?? crypto.randomUUID(), ...it };
+      // mirror production: notes is NOT NULL DEFAULT '' on activities / activity_sets
+      if ((table === "activities" || table === "activity_sets") && it.notes === null) return send(res, 400, { code: "23502", message: `null value in column "notes" of relation "${table}" violates not-null constraint` });
+      const row = { id: it.id ?? crypto.randomUUID(), ...(table === "activities" || table === "activity_sets" ? { notes: "" } : {}), ...it };
       const idx = TABLES[table].findIndex((r) => keyCols.every((k) => String(r[k]) === String(row[k])));
       if (idx >= 0) {
         if (prefer.includes("ignore-duplicates")) continue;

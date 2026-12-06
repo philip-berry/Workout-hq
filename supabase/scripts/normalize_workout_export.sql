@@ -134,7 +134,7 @@ SELECT
   min(started_at),
   NULL,
   true,
-  NULL,
+  '',  -- notes: NOT NULL DEFAULT '' in production
   jsonb_build_object(
     'schema_version', 1,
     'source', 'import',
@@ -160,7 +160,7 @@ SELECT
   nullif(weight_kg, 0),
   nullif(duration_s, 0),
   nullif(distance_m, 0),
-  note,
+  coalesce(note, ''),
   jsonb_build_object(
     'block_id', extensions.uuid_generate_v5('6f1d7a52-3c1e-4c7b-9a54-2a0f5b1d9e01'::uuid, 'block|' || act_key || '|' || block_pos || '|' || exercise),
     'block_kind', CASE

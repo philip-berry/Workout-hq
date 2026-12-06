@@ -31,6 +31,7 @@ export async function PATCH(req: NextRequest, rc: RouteContext<"/api/v1/activiti
       dbError(cur.error);
       if (!cur.data) throw new ApiError(404, "not_found", "Activity not found");
       const update: Record<string, unknown> = { ...patch };
+      if (patch.notes === null) update.notes = ""; // NOT NULL column
       if (patch.metrics) {
         if (isActivityCategory(cur.data.category)) metricsByCategory[cur.data.category].parse(patch.metrics);
         update.metrics = { ...(cur.data.metrics ?? {}), ...patch.metrics };

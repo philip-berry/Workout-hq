@@ -24,7 +24,7 @@ export async function createActivity(db: SupabaseClient, userId: string, input: 
     started_at: input.started_at,
     duration_seconds: input.duration_seconds ?? null,
     completed: input.completed,
-    notes: input.notes ?? null,
+    notes: input.notes ?? "",
     metrics: { ...input.metrics, schema_version: 1, source: "api", ...(input.external_id ? { external_id: input.external_id } : {}) },
   };
   const ins = await db.from("activities").insert(row).select(ACT_COLS).single();
@@ -42,7 +42,7 @@ export async function createActivity(db: SupabaseClient, userId: string, input: 
       weight_kg: s.weight_kg ?? null,
       duration_seconds: s.duration_seconds ?? null,
       distance_m: s.distance_m ?? null,
-      notes: s.notes ?? null,
+      notes: s.notes ?? "",
       metrics: {
         block_id: blockId,
         block_kind: b.kind,

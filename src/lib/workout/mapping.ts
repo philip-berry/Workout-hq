@@ -32,7 +32,7 @@ export function draftToActivityRow(d: WorkoutDraft, now = Date.now()): ActivityR
     started_at: d.startedAt,
     duration_seconds: draftDurationSeconds(d, now),
     completed,
-    notes: d.notes.trim() || null,
+    notes: d.notes.trim(), // production column is NOT NULL DEFAULT ''
     metrics: {
       ...d.metrics,
       ...derived,
@@ -62,7 +62,7 @@ export function draftToSetRows(d: WorkoutDraft): ActivitySetRow[] {
         weight_kg: s.weightKg ?? null,
         duration_seconds: s.durationS ?? null,
         distance_m: s.distanceM ?? null,
-        notes: s.notes ?? null,
+        notes: s.notes ?? "",
         metrics: {
           block_id: b.id,
           block_kind: b.kind,
@@ -111,7 +111,7 @@ export function setRowsToBlocks(rows: ActivitySetRow[]): DraftBlock[] {
       rpe: num(m.rpe),
       side: (str(m.side) as DraftSet["side"]) ?? null,
       completedAt: str(m.completed_at),
-      notes: r.notes,
+      notes: r.notes || null,
     };
     block.sets.push(set);
   }

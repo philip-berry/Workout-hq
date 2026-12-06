@@ -1,9 +1,8 @@
 -- Workout HQ foundation migration (ADDITIVE ONLY).
 --
--- Preconditions (verified 2026-12-06 via the REST API):
---   public.workout_sessions, recovery_checkins, activities, activity_sets,
---   workout_import_rows exist with the columns documented in docs/database.md.
---   None of these have created_at. RLS is enabled; anon has no grants.
+-- Preconditions (verified 2026-12-06 against production via the Management API):
+--   migrations 20261206041540_workout_hq_initial and 20261206124207_activity_foundation
+--   are applied; none of the existing tables has created_at; RLS is enabled.
 --
 -- This migration:
 --   * never drops, renames or rewrites existing columns/rows
@@ -31,7 +30,6 @@ alter table public.activities
 
 create unique index if not exists activities_user_source_external_uidx
   on public.activities (user_id, source, external_id) where external_id is not null;
-create index if not exists activities_user_started_idx on public.activities (user_id, started_at desc);
 create index if not exists activities_user_category_started_idx on public.activities (user_id, category, started_at desc);
 
 drop trigger if exists activities_set_updated_at on public.activities;
@@ -260,5 +258,9 @@ grant select, insert, update, delete on public.profiles, public.exercises, publi
   to authenticated;
 grant select, insert, update on public.api_credentials to authenticated;
 grant select on public.audit_events to authenticated;
+-- the external API (server only) writes through service_role
+grant select, insert, update, delete on public.profiles, public.exercises, public.exercise_aliases,
+  public.workout_templates, public.training_plans, public.planned_workouts, public.import_batches,
+  public.api_credentials, public.audit_events, public.api_idempotency_keys to service_role;
 
 commit;

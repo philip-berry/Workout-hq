@@ -74,7 +74,7 @@ export async function normalizeHistory(
         started_at: r.startedAt,
         duration_seconds: null,
         completed: true,
-        notes: null,
+        notes: "",
         metrics: {
           schema_version: 1,
           source: "import",
@@ -105,7 +105,7 @@ export async function normalizeHistory(
       weight_kg: measured(r.weightKg),
       duration_seconds: measured(r.durationS),
       distance_m: measured(r.distanceM),
-      notes: r.note,
+      notes: r.note ?? "",
       metrics: {
         block_id: block.id,
         block_kind: inferBlockKind(r),

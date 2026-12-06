@@ -22,7 +22,9 @@ None of these tables has `created_at`. The `anon` role has no grants: anonymous 
 
 | File | Status | Contents |
 |---|---|---|
-| `20261206120000_foundation_additive.sql` | **Not applied. Needs owner approval.** | Adds `created_at`, `updated_at`, `source` and `external_id` columns plus indexes on the existing tables, and the sleep, stress and notes fields on `recovery_checkins`. Creates `profiles`, `exercises`, `exercise_aliases`, `workout_templates`, `training_plans`, `planned_workouts`, `import_batches`, `api_credentials`, `audit_events` and `api_idempotency_keys`, with RLS and owner policies. Links `workout_import_rows.import_batch_id`. |
+| `20261206041540_workout_hq_initial.sql` | Applied in production before this repo existed; recorded verbatim. | `workout_sessions`, `recovery_checkins`, RLS. |
+| `20261206124207_activity_foundation.sql` | Applied in production before this repo existed; recorded verbatim. | `activities`, `activity_sets`, `workout_import_rows`, RLS. **`notes` is `NOT NULL DEFAULT ''`** on activities and sets: write `""`, never null. |
+| `20261206150000_foundation_additive.sql` | **Applied to production 2026-12-06** and recorded in `supabase_migrations.schema_migrations`. | Adds `created_at`, `updated_at`, `source` and `external_id` columns plus indexes on the existing tables, and the sleep, stress and notes fields on `recovery_checkins`. Creates `profiles`, `exercises`, `exercise_aliases`, `workout_templates`, `training_plans`, `planned_workouts`, `import_batches`, `api_credentials`, `audit_events` and `api_idempotency_keys`, with RLS and owner policies. Links `workout_import_rows.import_batch_id`. |
 
 The migration is additive and idempotent: there are no drops, renames or data rewrites.
 

@@ -23,7 +23,9 @@ _Last updated: 2026-12-06 · branch `claude/workout-hq-handoff-l9pawk`_
 | Recovery: check-in on the existing table, scale explanations, trends, readiness estimate (labelled as an estimate) | e2e ✓; unit ✓ |
 | Units and timezone preferences (auth user_metadata), canonical storage | unit ✓; e2e confirms 225 lb is stored as 102.06 kg |
 | Import: in-browser CSV dry run, raw storage, reconciliation, normalization with deterministic ids, CLI dry run, API endpoint | unit tests ✓ |
-| Import of the real export (`WorkoutExport.csv`, 11,489 rows) through the owner's SQL file plus `supabase/scripts/normalize_workout_export.sql` | **verified on a local Postgres replica only** (same tables, RLS and composite FK): 11,489 raw rows, 998 timestamps; 1,686 activities and 11,489 sets; second run inserted 0; TypeScript and SQL normalizers produce identical rows; cross-user RLS returns 0. **Not yet run on production**: this session has no privileged database access |
+| Import of the real export (`WorkoutExport.csv`) | **Run on production 2026-12-06**: 11,489 raw rows (rows 1–11,489, 998 timestamps, one owner); 1,686 activities and 11,489 sets, 0 missing, 0 orphans, warm-ups 2/2, `ok = true`; re-running both steps inserted nothing; RLS checked on production (another user sees 0, anon denied) |
+| Foundation migration | **Applied to production 2026-12-06** after a full dry run on the exact production schema |
+| Fix: workout saves wrote `notes: null` into NOT NULL columns | fixed in app sync, API and import; e2e mock now enforces the constraint |
 | `/api/v1`: 15 endpoints, scoped bearer credentials, rate limit, idempotency, audit log, Zod validation, OpenAPI spec | build ✓; unauthenticated and invalid-token e2e ✓; **authenticated token paths not tested** (need the migration and secret key) |
 | PWA: manifest, icons, apple-touch-icon, standalone, a service worker that caches static assets only, offline page, local data cleared on logout | manifest and sw e2e ✓; **not yet installed on a physical iPhone** |
 | Security: RLS migration, cross-user SQL test, security headers, gitleaks and CSV guard in CI | **RLS test not executed** (no dev database) |
@@ -32,9 +34,9 @@ _Last updated: 2026-12-06 · branch `claude/workout-hq-handoff-l9pawk`_
 - `npm run typecheck` ✓ · `npm run lint` ✓ (0 problems) · `npm test` ✓ 7 files / 24 tests · `npm run build` ✓ · `npm run test:e2e` ✓ 5/5 (swim locator race fixed)
 
 ## Remaining
-1. Owner: apply `supabase/migrations/20261206120000_foundation_additive.sql` (see the decisions below).
+1. Done: foundation migration applied (2026-12-06).
 2. **Deployed 2026-12-06**: production (workout-hq-murex.vercel.app) runs this app from commit `17929e5`. Verified: `/` and `/today` redirect to login, `/login` 200, manifest and service worker 200, `/api/v1/profile` 401. Owner, still to do: connect the repo under Vercel → Settings → Git (pushes do not auto-deploy yet), and add `SUPABASE_SECRET_KEY` (Sensitive) if the external API is wanted.
-3. Owner: in the Supabase SQL editor, run `workout_hq_import.sql` (raw rows, kept out of the repo), then `supabase/scripts/normalize_workout_export.sql`. The final result row must show `ok = true` (see `docs/import.md`).
+3. Done: historical import run and reconciled on production (2026-12-06).
 4. Verify on a physical iPhone: install, one-handed use, timers after the screen locks, offline in the gym.
 5. Test authenticated API paths with a real credential, and run the RLS isolation SQL on a dev database.
 6. Add e2e coverage for cycling, running, mobility, golf, steam, edit and repeat, and the import UI.
@@ -49,7 +51,7 @@ _Last updated: 2026-12-06 · branch `claude/workout-hq-handoff-l9pawk`_
 - Default timezone and units come from the browser until changed in Settings.
 
 ## Decisions requiring owner approval
-1. **Apply the foundation migration to production?** It is additive and idempotent; back up first.
+1. ~~Apply the foundation migration~~ (applied 2026-12-06). Production had no backups at that time (all public tables were empty); consider enabling PITR or confirming daily backups now that history is stored.
 2. **Create a separate dev Supabase project** for local and preview use? Recommended.
 3. **Connect Vercel to GitHub and set `SUPABASE_SECRET_KEY`** (needed only for the external API).
 4. **Make the GitHub repository private.**
