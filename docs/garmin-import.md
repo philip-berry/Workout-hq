@@ -54,3 +54,25 @@ Result on production:
 - 370 activities (186 sauna, 184 steam), one duplicate skipped.
 - 209 sessions joined a workout visit.
 - Re-running inserts nothing.
+
+## TrainingPeaks "Other" workouts = golf (done 2026-12-06: 2021–2025)
+Source: the TrainingPeaks **workout summary** export (`WorkoutExport-…zip` → `workouts.csv`, one per year). The owner logged golf as WorkoutType "Other". The "workout files" export leaves these out because they have no device file.
+
+`src/lib/import/trainingpeaks.ts` maps each "Other" row to a Golf activity:
+- The kind of session comes from the title: "range" means a range session, under 1.5 h means practice, anything else is a round.
+- The course name also comes from the title, as does a score when a realistic number (60–130) appears in it.
+- "walk" in the title records walking.
+- Distance walked comes from the watch, where it recorded one; average heart rate is kept in `metrics.imported`.
+- A title that is clearly something else (e.g. "Kayaking") becomes an Unclassified activity instead.
+
+The export has no time of day. Sessions start at 12:00 local, and a second session on the same day starts when the previous one ends.
+
+To run it: `npx jiti scripts/tp-other-import-sql.ts <user_id> America/New_York <out.sql> <workouts.csv>…`
+
+Rows use `source = 'trainingpeaks'` and `external_id` = "tp-other|date|n". Raw rows go to `workout_import_rows` (`trainingpeaks_csv`).
+
+Result on production:
+- 66 golf sessions (61 rounds, 2 range, 1 practice…), about 244 h, plus 1 kayak.
+- Re-running inserts nothing.
+
+The same exports contain other TrainingPeaks workouts (runs, strength, swims) that are not imported yet: see STATUS.
