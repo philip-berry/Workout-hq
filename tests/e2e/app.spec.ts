@@ -71,7 +71,7 @@ test("swim structured set: 4 x 100 yd, two reps done", async ({ page }) => {
   await page.getByRole("button", { name: "Start now" }).click();
   await page.getByRole("button", { name: "Add set" }).click();
   await page.getByRole("button", { name: /Add 4 × 100 Freestyle/ }).click();
-  await expect(page.getByText(/4 × 100/)).toBeVisible();
+  await expect(page.getByText("4 × 100yd Freestyle")).toBeVisible();
   await page.getByRole("button", { name: "Complete rep" }).first().click();
   await page.getByRole("button", { name: "Complete rep" }).first().click();
   page.once("dialog", (d) => d.accept());

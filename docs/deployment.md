@@ -21,3 +21,8 @@ The current production deployment (`dpl_HjrQNaYh98hz13TaAB6HvuYkDS6S`) was uploa
 ## Release flow
 Feature branch → PR (CI: typecheck, lint, unit tests, build, npm audit, Playwright e2e, gitleaks) → Vercel preview → merge to `main` → production.
 Database changes go through `supabase/migrations` and follow `docs/database.md`, applied **before** merging code that requires them (the code also feature-detects).
+
+## Current state (2026-12-06)
+- Deployments are created from GitHub `philip-berry/Workout-hq` (Vercel GitHub app). `vercel.json` pins framework `nextjs` and output `.next`, overriding the prototype's saved project settings.
+- The public Supabase URL and publishable key are compiled in as defaults (`src/lib/supabase/env.ts`), so the app works before the Vercel env vars are set. `NEXT_PUBLIC_*` env vars override them. `SUPABASE_SECRET_KEY` is **not** set, so `/api/v1` returns errors until an owner adds it (server-only, "Sensitive" type).
+- The project is not yet linked to the repo in Vercel settings, so pushes do not deploy automatically. Owner: Project → Settings → Git → Connect `philip-berry/Workout-hq` and set the production branch.
