@@ -237,7 +237,7 @@ test("golf tab: courses matched to rounds, unlisted courses, map link form", asy
   await expect(page.getByRole("heading", { name: "In your rounds, not on your list" })).toBeVisible();
   await expect(page.getByText("Hanover Country Club", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Kinloch Golf Club on Google Maps" })).toHaveAttribute("href", /google\.com\/maps\/search/);
-  await page.getByLabel("Google My Maps link").fill("https://example.com/not-a-map");
+  await page.getByLabel("Google My Maps link or embed code").fill("https://example.com/not-a-map");
   await page.getByRole("button", { name: "Save map" }).click();
-  await expect(page.getByText(/doesn't look like a Google My Maps link/)).toBeVisible();
+  await expect(page.getByText(/doesn't look like a Google My Maps link or embed code/)).toBeVisible();
 });

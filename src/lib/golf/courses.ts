@@ -149,9 +149,11 @@ export function mapsSearchUrl(c: Pick<GolfCourse, "name" | "region" | "country">
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 }
 
-/** Map id from a Google My Maps link (…/maps/d/…?mid=XYZ), or a bare id. */
+/** Map id from a Google My Maps link (…/maps/d/…?mid=XYZ), its embed <iframe> code, or a bare id. */
 export function myMapsId(input: string): string | null {
-  const s = input.trim();
+  let s = input.trim();
+  const src = /<iframe[^>]*\ssrc=["']([^"']+)["']/i.exec(s);
+  if (src) s = src[1].replace(/&amp;/g, "&");
   if (!s) return null;
   try {
     const u = new URL(s);

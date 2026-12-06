@@ -51,6 +51,8 @@ describe("map links", () => {
     expect(myMapsId("https://www.google.com/maps/d/u/0/edit?mid=1vSFnn3zRvwEqwv55iAwqgQZpr40&ll=38.6%2C-76.3&z=6")).toBe("1vSFnn3zRvwEqwv55iAwqgQZpr40");
     expect(myMapsId("https://evil.example/maps/d/edit?mid=1vSFnn3zRvwEqwv55iAwqgQZpr40")).toBeNull();
     expect(myMapsId("not a map")).toBeNull();
+    expect(myMapsId('<iframe src="https://www.google.com/maps/d/embed?mid=1vSFnn3zRvwEqwv55iAwqgQZpr40&ehbc=2E312F" width="640" height="480"></iframe>')).toBe("1vSFnn3zRvwEqwv55iAwqgQZpr40");
+    expect(myMapsId('<iframe src="https://evil.example/maps/d/embed?mid=1vSFnn3zRvwEqwv55iAwqgQZpr40"></iframe>')).toBeNull();
   });
   it("builds a search link", () => {
     expect(mapsSearchUrl({ name: "Kinloch Golf Club", region: "Virginia", country: "United States of America" })).toContain("Kinloch%20Golf%20Club%2C%20Virginia");

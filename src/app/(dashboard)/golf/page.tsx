@@ -92,12 +92,12 @@ function MapSection({ mapId }: { mapId: string | null }) {
           onSubmit={(e) => {
             e.preventDefault();
             const id = myMapsId(link);
-            if (!id) return setErr("That doesn't look like a Google My Maps link (it should contain /maps/d/ and mid=).");
+            if (!id) return setErr("That doesn't look like a Google My Maps link or embed code (it should contain /maps/d/ and mid=).");
             void save(id);
           }}
         >
-          <label className="text-sm font-medium" htmlFor="mymaps">Google My Maps link</label>
-          <input id="mymaps" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.google.com/maps/d/…?mid=…" className="mt-1 h-11 w-full rounded-xl border border-input bg-transparent px-3 outline-none focus:border-ring" />
+          <label className="text-sm font-medium" htmlFor="mymaps">Google My Maps link or embed code</label>
+          <input id="mymaps" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the map link or <iframe …> code" className="mt-1 h-11 w-full rounded-xl border border-input bg-transparent px-3 outline-none focus:border-ring" />
           <p className="mt-1 text-xs text-muted-foreground">In My Maps, choose Share and allow anyone with the link to view, or the map can&apos;t show here.</p>
           {err && <p className="mt-1 text-xs text-destructive">{err}</p>}
           <div className="mt-2 flex gap-2">
