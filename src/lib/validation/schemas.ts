@@ -36,6 +36,7 @@ const SYSTEM_METRICS = {
   activity_group: z.string().max(200).optional(),
   strava: z.record(z.string(), z.unknown()).optional(),
   garmin: z.record(z.string(), z.unknown()).optional(),
+  imported: z.record(z.string(), z.unknown()).optional(),
 };
 
 export const metricsByCategory = {

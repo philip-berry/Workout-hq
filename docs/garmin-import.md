@@ -30,3 +30,26 @@ Source: the owner's `Sports.xlsx` (Sheet1, "Annual Training Numbers"). Each row 
 - "NA" means not recorded, so no row is stored.
 
 These are summaries: they **never create sessions**. History shows them in a "Yearly log" table. The hours-by-year chart draws a log year as a dashed bar when there are no session records for that year, or when the log total is larger than the recorded total (for example, golf and rides that weren't recorded on the watch). Sheet2, the 2020 goals, is not imported.
+
+## Sauna and steam logs (done 2026-12-06: Jan 2023 – Dec 2026)
+Sources:
+- the sauna app's export: `Saunalog.txt`, semicolon-separated, one `ID` per session;
+- a CSV, `Steam_and_Sauna_Log.csv` ("Sauna Type, Temperature (F), …").
+
+`src/lib/import/sauna.ts` parses both:
+- "Sauna"/"Traditional" → Sauna; "Steam Bath" → Steam.
+- °F → °C.
+- A cold shower/plunge is added as a note.
+- `--` heart rate → null.
+- A temperature outside the category's range (e.g. 176 °F for steam, above the 70 °C steam limit) is not stored as a measurement. It stays in `metrics.imported.raw`.
+
+To run it: `npx jiti scripts/sauna-import-sql.ts <user_id> America/New_York <out.sql> <log> [<log> …]`.
+
+Logs are read in order. A session of the same type starting within 15 minutes of an earlier one is skipped as a duplicate. Each session joins the visit of the nearest other workout starting within 3 hours (shared `activity_group`), so a sauna after lifting counts as one session.
+
+Rows use `source` = `sauna_app` or `sauna_csv`, and `external_id` = the app ID or "type|local start".
+
+Result on production:
+- 370 activities (186 sauna, 184 steam), one duplicate skipped.
+- 209 sessions joined a workout visit.
+- Re-running inserts nothing.
