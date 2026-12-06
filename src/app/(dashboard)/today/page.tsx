@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Flame, HeartPulse, Play, Plus } from "lucide-react";
+import { Flame, HeartPulse, Play, Plus, MessageSquareText } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { ActivityList } from "@/components/common/activity-list";
 import { MuscleRecoveryCard } from "@/components/recovery/muscle-recovery";
@@ -124,6 +124,13 @@ export default function TodayPage() {
       </Section>
 
       <Section title="Quick add">
+        <Link href="/log" className="mb-2 flex items-center gap-3 rounded-2xl bg-card p-4">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-primary/15 text-primary"><MessageSquareText className="size-5" /></span>
+          <span className="flex-1">
+            <span className="block font-semibold">Log from text</span>
+            <span className="text-xs text-muted-foreground">“Bench press 3x10 @ 135, stairstepper 10 min…”</span>
+          </span>
+        </Link>
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {ACTIVITY_CATEGORIES.map((c) => (
             <button key={c} type="button" onClick={() => start({ category: c, title: CATEGORY_META[c].label })} className="flex shrink-0 flex-col items-center gap-1 rounded-2xl bg-card px-3 py-3 text-xs font-medium">

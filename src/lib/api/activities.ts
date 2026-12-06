@@ -7,7 +7,7 @@ import { ApiError, dbError } from "./handler";
 export const ACT_COLS = "id,category,title,started_at,duration_seconds,completed,metrics,notes";
 export const SET_COLS = "id,activity_id,exercise,position,reps,weight_kg,duration_seconds,distance_m,metrics,notes";
 
-export async function createActivity(db: SupabaseClient, userId: string, input: z.infer<typeof activityCreateSchema>) {
+export async function createActivity(db: SupabaseClient, userId: string, input: z.infer<typeof activityCreateSchema>, opts: { source?: string } = {}) {
   const id = input.id ?? crypto.randomUUID();
   const existing = await db.from("activities").select(ACT_COLS).eq("id", id).eq("user_id", userId).maybeSingle();
   dbError(existing.error);
@@ -25,7 +25,7 @@ export async function createActivity(db: SupabaseClient, userId: string, input: 
     duration_seconds: input.duration_seconds ?? null,
     completed: input.completed,
     notes: input.notes ?? "",
-    metrics: { ...input.metrics, schema_version: 1, source: "api", ...(input.external_id ? { external_id: input.external_id } : {}) },
+    metrics: { ...input.metrics, schema_version: 1, source: opts.source ?? "api", ...(input.external_id ? { external_id: input.external_id } : {}) },
   };
   const ins = await db.from("activities").insert(row).select(ACT_COLS).single();
   dbError(ins.error);

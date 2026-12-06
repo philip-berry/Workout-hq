@@ -156,3 +156,43 @@ test("strava webhook handshake is refused without configuration; settings degrad
   await page.goto("/settings");
   await expect(page.getByText("Needs the integrations database migration")).toBeVisible();
 });
+
+test("log a workout from plain text: preview, save, idempotent", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: /Log from text/ }).click();
+  await expect(page).toHaveURL(/\/log/);
+  await page.getByLabel("Workout description").fill(`today
+I did stairstepper 10 min 467 steps
+Bench press - 3x10 @ 135
+foam roller circuit  - back, glutes, hamstrings, quads, calfs
+leg press machine 1 set at 270 25 reps`);
+  await expect(page.getByText("What I understood")).toBeVisible();
+  await expect(page.getByText("Stair Stepper", { exact: true })).toBeVisible();
+  await expect(page.getByText("Foam Roll Calves", { exact: true })).toBeVisible();
+  await expect(page.getByText(/3×10 @ 135 lb/)).toBeVisible();
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+  const db = await dump();
+  expect(db.activities.map((a) => a.category).sort()).toEqual(["Mobility", "Strength"]);
+  const strength = db.activities.find((a) => a.category === "Strength")!;
+  const group = (strength.metrics as Record<string, string>).activity_group;
+  expect(group).toBeTruthy();
+  expect(db.activities.every((a) => (a.metrics as Record<string, string>).activity_group === group && a.completed && a.notes === "")).toBe(true);
+  const sets = db.activity_sets.filter((s) => s.activity_id === strength.id);
+  expect(sets.map((s) => s.exercise)).toEqual(["Stair Stepper", "Bench Press", "Bench Press", "Bench Press", "Leg Press"]);
+  expect(sets[0].duration_seconds).toBe(600);
+  expect(Number(sets[1].weight_kg)).toBeCloseTo(61.23, 1);
+  expect(Number(sets[4].reps)).toBe(25);
+  expect(db.activity_sets.filter((s) => s.activity_id !== strength.id)).toHaveLength(5);
+
+  // same text again: no duplicates
+  await page.getByLabel("Workout description").fill(`today
+I did stairstepper 10 min 467 steps
+Bench press - 3x10 @ 135
+foam roller circuit  - back, glutes, hamstrings, quads, calfs
+leg press machine 1 set at 270 25 reps`);
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await expect(page.getByText(/nothing duplicated/)).toBeVisible();
+  expect((await dump()).activities).toHaveLength(2);
+});

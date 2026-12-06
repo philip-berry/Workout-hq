@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { History, PenLine, Play, Repeat } from "lucide-react";
 import { useState } from "react";
@@ -46,6 +47,7 @@ export default function TrainPage() {
   return (
     <div>
       <PageHeader title="Train" eyebrow="Start an activity" />
+      <Link href="/log" className="mb-4 flex items-center justify-between rounded-2xl bg-card p-4 text-sm"><span><span className="block font-semibold">Already trained?</span><span className="text-muted-foreground">Log it by typing what you did</span></span><span className="font-semibold text-primary">Log from text</span></Link>
       <div className="grid grid-cols-2 gap-3">
         {ACTIVITY_CATEGORIES.map((c) => (
           <button key={c} type="button" onClick={() => setCat(c)} className="flex flex-col items-start gap-3 rounded-2xl bg-card p-4 text-left active:scale-[0.98]">

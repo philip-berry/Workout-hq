@@ -166,6 +166,35 @@ paths:
       parameters: [{ $ref: "#/components/parameters/idempotencyKey" }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ActivityInput" } } } }
       responses: { "201": { description: Created }, "200": { description: Already existed (same id) }, default: { $ref: "#/components/responses/Error" } }
+  /api/v1/activities/from-text:
+    post:
+      operationId: logWorkoutFromText
+      summary: Log a completed workout described in plain language (scope activities:write)
+      description: |
+        Pass the user's own words verbatim in `text` (one exercise per line works best), e.g.
+        "today\nstairstepper 10 min 467 steps\nBench press 3x10 @ 135\nfoam roller circuit - back, glutes".
+        The server parses dates ("today", "yesterday", weekday, "Dec 3"), sets×reps @ weight, durations, distances
+        and lists, matches exercise names to the user's history, and saves one activity per category
+        (linked as one session). Weights without a unit use the user's unit preference.
+        Use `dry_run: true` to preview what would be saved. Repeating the same text for the same day never
+        duplicates (`replay: true`). Read back `summary`, and ask the user about `unparsed` lines and `new_exercises`.
+      parameters: [{ $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 5000, description: "The workout exactly as the user wrote or said it." }
+                dry_run: { type: boolean, default: false, description: "Parse only; save nothing." }
+                timezone: { type: string, description: "IANA time zone, e.g. America/New_York. Defaults to the user's setting." }
+      responses:
+        "201": { description: "Saved. data: {date, summary[], unparsed[], warnings[], new_exercises[], entries[], activities[{id, category, title, started_at, created}]}" }
+        "200": { description: "Dry run, or text already saved for that day: the original activities are returned with top-level `replay: true` and nothing is duplicated" }
+        "422": { description: "nothing_recognised: no exercise could be read from the text" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/activities/{id}:
     parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
     get:

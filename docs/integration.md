@@ -8,6 +8,13 @@ The app exposes a scoped REST API at `/api/v1` (spec: `/openapi.yaml`). An API a
 3. In ChatGPT: create a GPT → Configure → Actions → Import from URL `https://workout-hq-murex.vercel.app/openapi.yaml`. Set Authentication to API Key, Auth Type Bearer, and paste the key.
 4. Test: "Summarise my last 7 days" → `getSummary`. "Plan tomorrow's swim: 10×100 free on 1:30" → `createPlannedWorkout`. The workout then appears on Today with a Start button.
 
+### Logging a workout in plain language
+Give the credential the `activities:write` scope and re-import the schema so the GPT sees `logWorkoutFromText`. Suggested GPT instructions:
+
+> When the user describes a workout they already did, call `logWorkoutFromText` with their text **verbatim** (keep the line breaks; don't reformat or convert units). If unsure, call it first with `dry_run: true` and confirm. Then read back `summary`. If `unparsed` is not empty, ask what those lines meant. If `new_exercises` is not empty, mention that these names are new. Retrying the same text for the same day is safe: the response says `replay: true` and nothing is duplicated.
+
+Example input: `today / stairstepper 10 min 467 steps / Bench press - 3x10 @ 135 / foam roller circuit - back, glutes, hamstrings, quads, calfs / leg press machine 1 set at 270 25 reps`. It saves Strength (Stair Stepper 10 min, Barbell Bench Press 3×10 @ 135 lb, Machine Leg Press 1×25 @ 270 lb) plus Mobility (five foam-roll areas), counted as one session. The parser is deterministic and needs no AI key (`src/lib/nl/parse-workout.ts`); the app's Today → "Log from text" screen uses the same parser and endpoint.
+
 ## 2. MCP server (future)
 A thin MCP server can wrap the same endpoints for ChatGPT connectors or Claude. It would reuse the same scoped credentials.
 

@@ -167,3 +167,15 @@ export async function fetchAllSetTimings(): Promise<Array<{ activity_id: string;
   }
   return out;
 }
+
+/** Exercise names with how often each was logged (for natural-language name matching). */
+export async function exerciseNameCounts(): Promise<Array<{ name: string; count: number }>> {
+  const counts = new Map<string, number>();
+  for (let offset = 0; offset < 100000; offset += 1000) {
+    const r = await getSupabase().from("activity_sets").select("exercise").order("id").range(offset, offset + 999);
+    const rows = check(r) as { exercise: string }[];
+    rows.forEach((x) => counts.set(x.exercise, (counts.get(x.exercise) ?? 0) + 1));
+    if (rows.length < 1000) break;
+  }
+  return [...counts.entries()].map(([name, count]) => ({ name, count }));
+}
