@@ -96,3 +96,20 @@ Result on production:
 - 367 activities added (2021: 205, filling Jan–Nov; 2022: 52; 2023: 36; 2024: 62; 2025: 12).
 - Re-running inserts nothing.
 - History is now continuous from 2017.
+
+## Golf scorecards and calendar golf (done 2026-12-06: 2023–2026)
+Source: screenshots of the owner's golf app round list (course, score, over/under par) and calendar entries.
+There was no file export, so the SQL was written by hand and kept in the scratchpad, outside the repository.
+- **Rounds already in the app** (TrainingPeaks golf on the same date) were enriched, not duplicated:
+  - `course`, `score`, `par` (score minus over-par) and `holes` were set, and the title became `Golf · <course>`;
+  - recorded durations and distances were kept.
+- **Two 9-hole cards on one day:**
+  - matched to two existing TrainingPeaks sessions → each nine is stored as `holes: 9`;
+  - matched to a single session → stored as one 18-hole round, with the nines listed in the notes.
+- **Partial rounds** (fewer than 9 or 18 holes) get no `score`; the card goes in the notes, so averages are not skewed.
+- **Older TrainingPeaks rounds** with an unambiguous short course name now use the full course name.
+- **Rounds missing from the app** were inserted with source `golf_app` (external_id `golf-app|<date>`). Calendar golf with no matching round was inserted with source `calendar` (external_id `calendar|<date>`).
+  - Rounds are 4 h and ranges 1 h, unless the owner said otherwise.
+  - Start is noon local, or the calendar time.
+  - A row is skipped when that date already has golf from another source.
+- Re-running inserts nothing, and the updates are no-ops.
