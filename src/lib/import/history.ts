@@ -15,12 +15,16 @@ export const HISTORY_COLUMNS = [
   "multiplier",
 ] as const;
 
+/** Columns the export may omit. Some export variants have no `index` column. */
+export const OPTIONAL_HISTORY_COLUMNS: readonly string[] = ["index"];
+
 export type RawRecord = Record<string, string>;
 
 export interface ParsedHistoryRow {
   rowNumber: number; // 1-based data row position in the file
   raw: RawRecord;
-  index: string;
+  /** Source `index` column if present, else null. */
+  index: string | null;
   dateRaw: string;
   /** ISO UTC instant if the date carried an offset or a fallback zone was given. */
   startedAt: string | null;
@@ -128,9 +132,41 @@ export function parseHistoryCsv(
   opts: { fallbackTimeZone?: string } = {},
 ): { rows: ParsedHistoryRow[]; report: HistoryReport } {
   const table = parseCsv(text);
-  const issues: ImportIssue[] = [];
   const header = (table[0] ?? []).map((h) => h.trim());
-  const missingColumns = HISTORY_COLUMNS.filter((c) => !header.includes(c));
+  const records: SourceRecord[] = [];
+  const preIssues: ImportIssue[] = [];
+  for (let i = 1; i < table.length; i++) {
+    const cells = table[i];
+    const raw: RawRecord = {};
+    header.forEach((h, idx) => (raw[h] = cells[idx] ?? ""));
+    if (cells.length !== header.length) {
+      preIssues.push({ rowNumber: i, level: "warning", code: "column_count", message: `Expected ${header.length} columns, found ${cells.length}` });
+    }
+    records.push({ rowNumber: i, raw });
+  }
+  const result = parseHistoryRecords(records, { ...opts, header });
+  result.report.issues.unshift(...preIssues);
+  return result;
+}
+
+export interface SourceRecord {
+  /** 1-based data row position in the source file. */
+  rowNumber: number;
+  raw: RawRecord;
+}
+
+/**
+ * Parse raw records (from a CSV, or from `workout_import_rows.raw_record`)
+ * into typed rows plus a validation report. Values are trimmed; "0.0" stays 0
+ * here (normalization decides what 0 means).
+ */
+export function parseHistoryRecords(
+  records: SourceRecord[],
+  opts: { fallbackTimeZone?: string; header?: string[] } = {},
+): { rows: ParsedHistoryRow[]; report: HistoryReport } {
+  const issues: ImportIssue[] = [];
+  const header = opts.header ?? [...new Set(records.flatMap((r) => Object.keys(r.raw)))];
+  const missingColumns = HISTORY_COLUMNS.filter((c) => !header.includes(c) && !OPTIONAL_HISTORY_COLUMNS.includes(c));
   const extraColumns = header.filter((h) => !(HISTORY_COLUMNS as readonly string[]).includes(h));
   if (missingColumns.length) {
     issues.push({ rowNumber: null, level: "error", code: "missing_columns", message: `Missing columns: ${missingColumns.join(", ")}` });
@@ -145,14 +181,7 @@ export function parseHistoryCsv(
   let first: string | null = null;
   let last: string | null = null;
 
-  for (let i = 1; i < table.length; i++) {
-    const cells = table[i];
-    const rowNumber = i;
-    const raw: RawRecord = {};
-    header.forEach((h, idx) => (raw[h] = cells[idx] ?? ""));
-    if (cells.length !== header.length) {
-      issues.push({ rowNumber, level: "warning", code: "column_count", message: `Expected ${header.length} columns, found ${cells.length}` });
-    }
+  for (const { rowNumber, raw } of records) {
     const before = issues.length;
     const dateRaw = (raw["Date"] ?? "").trim();
     const exercise = (raw["Exercise"] ?? "").trim();
@@ -172,7 +201,7 @@ export function parseHistoryCsv(
     const parsed: ParsedHistoryRow = {
       rowNumber,
       raw,
-      index: raw["index"] ?? "",
+      index: (raw["index"] ?? "").trim() || null,
       dateRaw,
       startedAt,
       offset,
@@ -199,7 +228,7 @@ export function parseHistoryCsv(
       if (!first || startedAt < first) first = startedAt;
       if (!last || startedAt > last) last = startedAt;
     }
-    const contentKey = header.filter((h) => h !== "index").map((h) => raw[h]).join("\u0001");
+    const contentKey = header.filter((h) => h !== "index").map((h) => (raw[h] ?? "").trim()).join("\u0001");
     if (contentSeen.has(contentKey)) {
       duplicateContentRows++;
       issues.push({ rowNumber, level: "warning", code: "duplicate_content", message: `Same values as row ${contentSeen.get(contentKey)} (kept; review)` });

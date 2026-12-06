@@ -12,6 +12,15 @@ export interface NormalizeResult {
   unclassifiedExercises: string[];
 }
 
+/**
+ * The export writes "0.0" for every measurement an exercise does not use, so 0
+ * means "not recorded", not a measured zero. Typed columns get null; the
+ * original value stays in workout_import_rows.raw_record.
+ */
+export function measured(v: number | null): number | null {
+  return v === 0 ? null : v;
+}
+
 function inferBlockKind(r: ParsedHistoryRow): BlockKind {
   if ((r.weightKg ?? 0) > 0) return "weighted";
   if ((r.reps ?? 0) > 0) return "bodyweight";
@@ -24,7 +33,9 @@ function inferBlockKind(r: ParsedHistoryRow): BlockKind {
  * Raw rows -> activities + activity_sets.
  *  - One "visit" per distinct source Date string; one activity per (visit, category).
  *  - Activity duration is left null: summed exercise durations are not workout duration.
- *  - All original values are preserved under set.metrics.source.
+ *  - Unused "0.0" measurements become null (see `measured`); incline, resistance,
+ *    multiplier and the raw warm-up flag are preserved under set.metrics.source.
+ *  - Mirrored exactly by supabase/scripts/normalize_workout_export.sql (same ids).
  *  - Rows without a resolvable timestamp are skipped (raw rows remain stored).
  *  - Ids are deterministic (uuid v5), so re-running is idempotent.
  */
@@ -90,10 +101,10 @@ export async function normalizeHistory(
       activity_id: act.id,
       exercise: r.exercise,
       position: pos,
-      reps: r.reps,
-      weight_kg: r.weightKg,
-      duration_seconds: r.durationS,
-      distance_m: r.distanceM,
+      reps: measured(r.reps),
+      weight_kg: measured(r.weightKg),
+      duration_seconds: measured(r.durationS),
+      distance_m: measured(r.distanceM),
       notes: r.note,
       metrics: {
         block_id: block.id,

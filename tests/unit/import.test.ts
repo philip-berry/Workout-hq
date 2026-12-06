@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "@/lib/import/csv";
-import { parseHistoryCsv, parseSourceDate } from "@/lib/import/history";
-import { normalizeHistory } from "@/lib/import/normalize";
+import { parseHistoryCsv, parseHistoryRecords, parseSourceDate } from "@/lib/import/history";
+import { measured, normalizeHistory } from "@/lib/import/normalize";
 import { classifyExercise } from "@/lib/import/classify";
 import { uuidv5 } from "@/lib/import/ids";
 
@@ -72,5 +72,23 @@ describe("history import", () => {
     const id = await uuidv5("x");
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(await uuidv5("x")).toBe(id);
+  });
+
+  it("accepts raw records without an index column, trims values, and nulls unused 0.0 fields", async () => {
+    const raw = {
+      Date: "2026-12-05 16:21:23 +0000", Exercise: "Dip", Reps: " 8", "Weight(kg)": "0.0", "Duration(s)": "0.0",
+      "Distance(m)": "0.0", Incline: "0.0", Resistance: "0.0", isWarmup: "true", Note: "", multiplier: " 2.0",
+    };
+    const { rows, report } = parseHistoryRecords([{ rowNumber: 1, raw }]);
+    expect(report.missingColumns).toEqual([]);
+    expect(rows[0]).toMatchObject({ index: null, reps: 8, weightKg: 0, multiplier: 2, isWarmup: true, startedAt: "2026-12-05T16:21:23.000Z" });
+    const out = await normalizeHistory(rows, { userId: "00000000-0000-4000-8000-000000000001", source: "WorkoutExport.csv" });
+    const set = out.sets[0];
+    expect([set.reps, set.weight_kg, set.duration_seconds, set.distance_m]).toEqual([8, null, null, null]);
+    expect(set.metrics).toMatchObject({ set_type: "warmup", is_warmup: true, block_kind: "bodyweight" });
+    expect(set.metrics?.source).toMatchObject({ index: null, incline: 0, multiplier: 2, is_warmup_raw: "true" });
+    expect(measured(0)).toBeNull();
+    expect(measured(2.5)).toBe(2.5);
+    expect(measured(null)).toBeNull();
   });
 });

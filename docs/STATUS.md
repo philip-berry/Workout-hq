@@ -22,18 +22,19 @@ _Last updated: 2026-12-06 · branch `claude/workout-hq-handoff-l9pawk`_
 | Analytics: 5 periods, consistency, distribution, strength volume, e1RM and max progression, best lifts, swim, run and ride distance, mobility, sauna and steam minutes, golf | built; summary logic unit-tested |
 | Recovery: check-in on the existing table, scale explanations, trends, readiness estimate (labelled as an estimate) | e2e ✓; unit ✓ |
 | Units and timezone preferences (auth user_metadata), canonical storage | unit ✓; e2e confirms 225 lb is stored as 102.06 kg |
-| Import: in-browser CSV dry run, raw storage, reconciliation, normalization with deterministic ids, CLI dry run, API endpoint | unit tests on a synthetic fixture ✓; **not run on the real CSV (not available here)** |
+| Import: in-browser CSV dry run, raw storage, reconciliation, normalization with deterministic ids, CLI dry run, API endpoint | unit tests ✓ |
+| Import of the real export (`WorkoutExport.csv`, 11,489 rows) through the owner's SQL file plus `supabase/scripts/normalize_workout_export.sql` | **verified on a local Postgres replica only** (same tables, RLS and composite FK): 11,489 raw rows, 998 timestamps; 1,686 activities and 11,489 sets; second run inserted 0; TypeScript and SQL normalizers produce identical rows; cross-user RLS returns 0. **Not yet run on production**: this session has no privileged database access |
 | `/api/v1`: 15 endpoints, scoped bearer credentials, rate limit, idempotency, audit log, Zod validation, OpenAPI spec | build ✓; unauthenticated and invalid-token e2e ✓; **authenticated token paths not tested** (need the migration and secret key) |
 | PWA: manifest, icons, apple-touch-icon, standalone, a service worker that caches static assets only, offline page, local data cleared on logout | manifest and sw e2e ✓; **not yet installed on a physical iPhone** |
 | Security: RLS migration, cross-user SQL test, security headers, gitleaks and CSV guard in CI | **RLS test not executed** (no dev database) |
 
 ## Test results (this commit)
-- `npm run typecheck` ✓ · `npm run lint` ✓ (0 problems) · `npm test` ✓ 7 files / 23 tests · `npm run build` ✓ · `npm run test:e2e` ✓ 5/5
+- `npm run typecheck` ✓ · `npm run lint` ✓ (0 problems) · `npm test` ✓ 7 files / 24 tests · `npm run build` ✓ · `npm run test:e2e` ✓ 5/5
 
 ## Remaining
 1. Owner: apply `supabase/migrations/20261206120000_foundation_additive.sql` (see the decisions below).
 2. Owner: connect Vercel to GitHub, set the framework to Next.js, set env vars (`docs/deployment.md`), then merge to deploy. The live site is still the old prototype.
-3. Run the historical import with the real CSV and reconcile it against the source counts (11,489 rows and 998 timestamps, unverified).
+3. Owner: in the Supabase SQL editor, run `workout_hq_import.sql` (raw rows, kept out of the repo), then `supabase/scripts/normalize_workout_export.sql`. The final result row must show `ok = true` (see `docs/import.md`).
 4. Verify on a physical iPhone: install, one-handed use, timers after the screen locks, offline in the gym.
 5. Test authenticated API paths with a real credential, and run the RLS isolation SQL on a dev database.
 6. Add e2e coverage for cycling, running, mobility, golf, steam, edit and repeat, and the import UI.
@@ -53,5 +54,5 @@ _Last updated: 2026-12-06 · branch `claude/workout-hq-handoff-l9pawk`_
 3. **Connect Vercel to GitHub and set `SUPABASE_SECRET_KEY`** (needed only for the external API).
 4. **Make the GitHub repository private.**
 5. **Migrate legacy `workout_sessions` rows** into `activities`, or keep them as the read-only log?
-6. **Meaning of the CSV `multiplier` column.** It is preserved but not applied to volume. Confirm whether it means ×2 for unilateral or dumbbell pairs.
-7. **Exercise classification** of the "needs review" list after the import dry run, together with ChatGPT.
+6. **Meaning of the CSV `multiplier` column.** It is preserved but not applied to volume. In the real export it is 1.0 on 5,802 rows, 2.0 on 4,300, 0.0 on 1,361 and 4.0 on 26. Confirm whether 2.0 means a dumbbell pair or both sides, i.e. whether volume should be weight × reps × multiplier.
+7. **Exercise classification.** 37 exercises (638 rows, 401 activities) are Unclassified: Farmer's Walk (210), Stair Stepper (180), Walking - Treadmill (95), Dead Hang (28), yoga and stretch poses, planks, glute bridges, Rowing, Elliptical, Racquetball. Assign categories through aliases after the migration.
