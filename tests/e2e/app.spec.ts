@@ -216,3 +216,28 @@ leg press machine 1 set at 270 25 reps`);
   await expect(page.getByText(/nothing duplicated/)).toBeVisible();
   expect((await dump()).activities).toHaveLength(2);
 });
+
+test("golf tab: courses matched to rounds, unlisted courses, map link form", async ({ page }) => {
+  await fetch(`${MOCK}/__enable/golf_courses`);
+  const H = { "content-type": "application/json", authorization: "Bearer e2e-access-token", apikey: "x" };
+  const user_id = "11111111-1111-4111-8111-111111111111";
+  await fetch(`${MOCK}/rest/v1/golf_courses`, { method: "POST", headers: H, body: JSON.stringify([
+    { id: "c1111111-1111-4111-8111-111111111111", user_id, name: "Kinloch Golf Club", country: "United States of America", region: "Virginia", aliases: [] },
+    { id: "c2222222-2222-4222-8222-222222222222", user_id, name: "Cinnamon Hill Golf Course", country: "Jamaica", region: null, aliases: [] },
+  ]) });
+  await fetch(`${MOCK}/rest/v1/activities`, { method: "POST", headers: H, body: JSON.stringify([
+    { id: "a1111111-1111-4111-8111-111111111111", user_id, category: "Golf", title: "Golf · Kinloch Golf Club", started_at: "2024-11-26T17:00:00Z", duration_seconds: 14400, completed: true, metrics: { session_type: "round", course: "Kinloch Golf Club", score: 94, par: 72, holes: 18 }, notes: "" },
+    { id: "a2222222-2222-4222-8222-222222222222", user_id, category: "Golf", title: "Golf · Hanover Country Club", started_at: "2026-04-04T16:00:00Z", duration_seconds: 14400, completed: true, metrics: { session_type: "round", course: "Hanover Country Club", score: 95, par: 71, holes: 18 }, notes: "" },
+  ]) });
+  await signIn(page);
+  await page.getByRole("link", { name: "Golf" }).click();
+  await expect(page).toHaveURL(/\/golf/);
+  await expect(page.getByText("1 round in the app · best 94")).toBeVisible();
+  await expect(page.getByText("Jamaica", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "In your rounds, not on your list" })).toBeVisible();
+  await expect(page.getByText("Hanover Country Club", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Kinloch Golf Club on Google Maps" })).toHaveAttribute("href", /google\.com\/maps\/search/);
+  await page.getByLabel("Google My Maps link").fill("https://example.com/not-a-map");
+  await page.getByRole("button", { name: "Save map" }).click();
+  await expect(page.getByText(/doesn't look like a Google My Maps link/)).toBeVisible();
+});

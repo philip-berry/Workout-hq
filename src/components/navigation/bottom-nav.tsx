@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, BarChart3, CalendarDays, Dumbbell, HeartPulse } from "lucide-react";
+import { Activity, BarChart3, CalendarDays, Dumbbell, Flag, HeartPulse } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { href: "/today", label: "Today", icon: CalendarDays },
   { href: "/train", label: "Train", icon: Dumbbell },
   { href: "/history", label: "History", icon: Activity },
+  { href: "/golf", label: "Golf", icon: Flag },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/recovery", label: "Recovery", icon: HeartPulse },
 ] as const;
@@ -19,7 +20,7 @@ export function BottomNav() {
       aria-label="Primary"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 backdrop-blur-xl pb-safe supports-[backdrop-filter]:bg-background/70"
     >
-      <ul className="mx-auto grid max-w-2xl grid-cols-5">
+      <ul className="mx-auto grid max-w-2xl grid-cols-6">
         {TABS.map(({ href, label, icon: Icon }) => {
           const active = path === href || path.startsWith(`${href}/`);
           return (

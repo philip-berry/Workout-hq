@@ -8,11 +8,12 @@ Next.js 16 App Router (TypeScript, React 19) · Tailwind 4 · shadcn/ui (base-ui
 Next 16 differs from older versions: `middleware` is now `src/proxy.ts`; read `node_modules/next/dist/docs/` before using unfamiliar APIs.
 
 ## Layout
-- `src/app/(auth)` login, reset · `src/app/(dashboard)` Today, Train, History, Analytics, Recovery, Settings, `workout` (live screen)
+- `src/app/(auth)` login, reset · `src/app/(dashboard)` Today, Train, History, Golf, Analytics, Recovery, Settings, `workout` (live screen)
 - `src/app/api/v1/*` external API (wrapper: `src/lib/api/handler.ts`) · spec: `public/openapi.yaml`
 - `src/lib/workout/` draft model, offline store + sync, mapping draft ⇄ rows, timers
 - `src/lib/analytics/` volume/e1RM/PRs, swim, summaries, readiness (pure, unit-tested)
 - `src/lib/integrations/` Strava mapping/dedupe (pure) + server client · `src/components/recovery` muscle body map
+- `src/lib/golf/` course list ⇄ rounds matching, per-course stats, Google Maps links (pure; Golf tab)
 - `src/lib/nl/` plain-language workout parser (pure; `/log` page and `/api/v1/activities/from-text`)
 - `src/lib/import/` CSV parse/validate, classify, normalize (pure; also used by `scripts/import-check.ts`); `garmin.ts` FIT session mapping (see `docs/garmin-import.md`)
 - `src/lib/validation/schemas.ts` Zod schemas, including per-category `activities.metrics`

@@ -186,3 +186,21 @@ export async function fetchYearlyTotals(): Promise<Array<{ year: number; categor
   if (r.error) return [];
   return (r.data ?? []).map((x) => ({ ...x, distance_m: x.distance_m == null ? null : Number(x.distance_m) }));
 }
+
+// ---------------------------------------------------------------- golf courses
+export interface GolfCourseRow { id: string; name: string; country: string; region: string | null; aliases: string[]; notes: string | null }
+
+/** Courses the owner has played; null when the golf_courses migration is not applied. */
+export async function fetchGolfCourses(): Promise<GolfCourseRow[] | null> {
+  const r = await getSupabase().from("golf_courses").select("id,name,country,region,aliases,notes").order("name").order("id");
+  if (r.error) return null;
+  return (r.data ?? []).map((c) => ({ ...c, aliases: c.aliases ?? [] }));
+}
+
+export async function addGolfCourse(c: { name: string; country: string; region: string | null }) {
+  return check(await getSupabase().from("golf_courses").insert({ name: c.name.trim(), country: c.country.trim(), region: c.region?.trim() || null }).select("id").single());
+}
+
+export async function deleteGolfCourse(id: string) {
+  check(await getSupabase().from("golf_courses").delete().eq("id", id));
+}
