@@ -33,3 +33,32 @@ describe("TrainingPeaks 'Other' workouts", () => {
     for (const a of acts.filter((x) => x.category === "Golf")) expect(metricsByCategory.Golf.safeParse(a.metrics).success).toBe(true);
   });
 });
+
+describe("TrainingPeaks other workouts", () => {
+  it("classifies free-text Strength titles", async () => {
+    const { classifyTpStrength: c } = await import("@/lib/import/trainingpeaks");
+    expect(c("ACAC")).toMatchObject({ category: "Strength", title: "Strength · ACAC", withSauna: false });
+    expect(c("acac / sauna")).toMatchObject({ category: "Strength", withSauna: true });
+    expect(c("sauna")).toMatchObject({ category: "Sauna" });
+    expect(c("yoga - acac")).toMatchObject({ category: "Mobility", title: "Yoga" });
+    expect(c("home strength / yoga")).toMatchObject({ category: "Strength", title: "Strength · home" });
+    expect(c("S-FR Home")).toMatchObject({ category: "Mobility", title: "Foam rolling" });
+    expect(c("stretch")).toMatchObject({ category: "Mobility", title: "Stretching" });
+    expect(c("paddling")).toMatchObject({ category: "Unclassified", title: "Paddle" });
+    expect(c("mulch")).toMatchObject({ category: "Unclassified", title: "Yard work" });
+    expect(c("detox baths- week")).toBeNull();
+  });
+
+  it("maps runs with distance, cadence and heart rate; gym rows share a day visit, runs do not", async () => {
+    const { mapTpWorkouts } = await import("@/lib/import/trainingpeaks");
+    const csv = `"Title","WorkoutType","WorkoutDay","DistanceInMeters","TimeTotalInHours","CadenceAverage","HeartRateAverage","HeartRateMax"
+"Running","Run","2023-01-01","4845.29","0.4631","164","150","171"
+"Acac","Strength","2023-01-02","","0.6667","","",""
+"stretch","Strength","2023-01-02","","0.25","","",""`;
+    const w = mapTpWorkouts(parseTpWorkouts(csv));
+    expect(w[0]).toMatchObject({ category: "Running", duration_seconds: 1667, visit: null, metrics: { distance_m: 4845.3, avg_cadence_spm: 164, avg_hr: 150, max_hr: 171 } });
+    expect(metricsByCategory.Running.safeParse(w[0].metrics).success).toBe(true);
+    expect(w[1]).toMatchObject({ category: "Strength", local_start: "2023-01-02T12:00", visit: "tp-visit|2023-01-02", notes: "TrainingPeaks: Acac" });
+    expect(w[2]).toMatchObject({ category: "Mobility", local_start: "2023-01-02T12:40", visit: "tp-visit|2023-01-02" });
+  });
+});

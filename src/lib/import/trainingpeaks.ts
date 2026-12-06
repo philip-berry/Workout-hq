@@ -117,3 +117,92 @@ export function mapTpOther(rows: TpRow[]): TpActivity[] {
   }
   return out;
 }
+
+export type TpCategory = "Strength" | "Mobility" | "Sauna" | "Running" | "Cycling" | "Swimming" | "Unclassified";
+
+/**
+ * What a TrainingPeaks "Strength" row really was, from its free-text title.
+ * Returns null for rows that are notes rather than sessions.
+ */
+export function classifyTpStrength(title: string): { category: TpCategory; title: string; withSauna: boolean } | null {
+  const t = title.toLowerCase().trim();
+  const sauna = /\bsa[iu]na\b|sauna/.test(t);
+  if (/detox bath/.test(t)) return null;
+  const has = (re: RegExp) => re.test(t);
+  if (has(/paddl|kayak/)) return { category: "Unclassified", title: "Paddle", withSauna: false };
+  if (has(/basketball/)) return { category: "Unclassified", title: "Basketball", withSauna: false };
+  if (has(/yard|mulch|bag carr/)) return { category: "Unclassified", title: "Yard work", withSauna: false };
+  if (has(/stair/)) return { category: "Unclassified", title: "Stair stepper", withSauna: false };
+  const strengthWords = has(/acac|acax|strength|lift|\bwo\b|workout|workiut|gym|basement|\bss\b/);
+  const mobilityWords = has(/yoga|stretch|foam|\bfr\b|s-fr|recovery|back pad/);
+  if (has(/^(walk|walking|walks?\b.*)$/) || has(/^walk jog|^stretch\/walk/)) return { category: "Unclassified", title: "Walk", withSauna: false };
+  // "home strength / yoga" is a strength session; "acac yoga" / "yoga - acac" is a yoga class at the gym.
+  if (mobilityWords && (!strengthWords || /yoga/.test(t) && !/strength/.test(t))) {
+    const name = /yoga/.test(t) ? "Yoga" : /foam|\bfr\b|s-fr|back pad/.test(t) && !/stretch/.test(t) ? "Foam rolling" : "Stretching";
+    return { category: "Mobility", title: name, withSauna: sauna };
+  }
+  if (sauna && !strengthWords) return { category: "Sauna", title: "Sauna", withSauna: false };
+  return { category: "Strength", title: /acac|acax/.test(t) ? "Strength · ACAC" : /home|basement|homegym/.test(t) ? "Strength · home" : "Strength", withSauna: sauna };
+}
+
+export interface TpWorkout extends Omit<TpActivity, "category"> {
+  category: TpCategory;
+  /** Same-day gym-type rows share a visit key (runs and rides are their own visits). */
+  visit: string | null;
+}
+
+const r1 = (v: number | null | undefined) => (v == null || !(v > 0) ? undefined : Math.round(v * 10) / 10);
+const hrOk = (v: number | null) => (v != null && v >= 20 && v <= 250 ? Math.round(v) : undefined);
+
+/** Map every non-"Other" row. Rows must be sorted by day. Start times continue after any golf that day. */
+export function mapTpWorkouts(rows: TpRow[]): TpWorkout[] {
+  const out: TpWorkout[] = [];
+  const nextStart = new Map<string, number>();
+  const nth = new Map<string, number>();
+  const num = (r: TpRow, k: string) => {
+    const v = Number(r.raw[k]);
+    return r.raw[k] != null && r.raw[k] !== "" && Number.isFinite(v) ? v : null;
+  };
+  for (const r of rows) {
+    if (r.type === "Other" || !/^\d{4}-\d{2}-\d{2}$/.test(r.day)) continue;
+    let category: TpCategory;
+    let title: string;
+    let withSauna = false;
+    if (r.type === "Run") { category = "Running"; title = "Run"; }
+    else if (r.type === "Bike") { category = "Cycling"; title = "Ride"; }
+    else if (r.type === "Swim") { category = "Swimming"; title = "Swim"; }
+    else if (r.type === "Strength") {
+      const c = classifyTpStrength(r.title);
+      if (!c) continue;
+      ({ category, title, withSauna } = c);
+    } else { category = "Unclassified"; title = r.title || r.type; }
+
+    const n = nth.get(r.day) ?? 0;
+    nth.set(r.day, n + 1);
+    const startMin = nextStart.get(r.day) ?? 12 * 60;
+    const dur = r.hours != null && r.hours > 0 ? Math.round(r.hours * 3600) : null;
+    nextStart.set(r.day, startMin + Math.round((dur ?? 3600) / 60));
+    const local_start = `${r.day}T${pad(Math.floor(startMin / 60) % 24)}:${pad(startMin % 60)}`;
+    const dist = r1(r.distance_m);
+    const avg = hrOk(r.avg_hr);
+    const max = hrOk(num(r, "HeartRateMax"));
+    let metrics: Record<string, unknown> = {};
+    if (category === "Running") metrics = { environment: "outdoor", distance_m: dist, avg_cadence_spm: r1(num(r, "CadenceAverage")), avg_hr: avg, max_hr: max };
+    else if (category === "Cycling") metrics = { distance_m: dist, avg_speed_mps: r1(num(r, "VelocityAverage")), max_speed_mps: r1(num(r, "VelocityMax")), avg_power_w: r1(num(r, "PowerAverage")), max_power_w: r1(num(r, "PowerMax")), avg_cadence_rpm: r1(num(r, "CadenceAverage")), avg_hr: avg, max_hr: max };
+    else if (category === "Swimming") metrics = { total_distance_m: dist, avg_hr: avg, max_hr: max };
+    metrics = Object.fromEntries(Object.entries(metrics).filter(([, v]) => v !== undefined));
+    metrics.imported = Object.fromEntries(Object.entries({ source: "trainingpeaks", row: r.row, title: r.title, type: r.type, avg_hr: ["Running", "Cycling", "Swimming"].includes(category) ? undefined : avg, distance_m: category === "Unclassified" ? dist : undefined, tss: num(r, "TSS") ?? undefined }).filter(([, v]) => v !== undefined));
+    const notes = [r.title && r.title.toLowerCase() !== title.toLowerCase() ? `TrainingPeaks: ${r.title}` : "", withSauna ? "Included sauna" : ""].filter(Boolean).join(" · ");
+    out.push({
+      external_id: `tp|${r.day}|${n}`,
+      category,
+      title,
+      local_start,
+      duration_seconds: dur,
+      metrics,
+      notes,
+      visit: category === "Running" || category === "Cycling" ? null : `tp-visit|${r.day}`,
+    });
+  }
+  return out;
+}

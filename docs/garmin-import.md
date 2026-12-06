@@ -75,4 +75,24 @@ Result on production:
 - 66 golf sessions (61 rounds, 2 range, 1 practice…), about 244 h, plus 1 kayak.
 - Re-running inserts nothing.
 
-The same exports contain other TrainingPeaks workouts (runs, strength, swims) that are not imported yet: see STATUS.
+
+## TrainingPeaks other workouts (done 2026-12-06: 2021–2025)
+`mapTpWorkouts` handles the non-"Other" rows from the same exports:
+- Run, Bike and Swim map to Running, Cycling and Swimming, with distance, cadence, speed, power and heart rate where recorded.
+- "Strength" rows are reclassified from their free-text titles (`classifyTpStrength`):
+  - yoga, stretching and foam rolling → Mobility;
+  - sauna-only → Sauna;
+  - paddling, basketball, yard work, walks and stair stepper → Unclassified;
+  - everything else → Strength;
+  - "… / sauna" on a gym row adds a note "Included sauna".
+
+A row is skipped when the same local day already has that category from another source (for Sauna, Sauna or Steam). Gym-type rows join that day's existing visit, or share a TrainingPeaks visit key; runs and rides are their own visits.
+
+To run it: `npx jiti scripts/tp-workouts-import-sql.ts <user_id> America/New_York <out.sql> <workouts.csv>…`
+
+Rows use `source = 'trainingpeaks'` and `external_id` = "tp|date|n". Raw rows go to `workout_import_rows` (`trainingpeaks_workouts`).
+
+Result on production:
+- 367 activities added (2021: 205, filling Jan–Nov; 2022: 52; 2023: 36; 2024: 62; 2025: 12).
+- Re-running inserts nothing.
+- History is now continuous from 2017.
