@@ -113,3 +113,48 @@ export function monthsOfYear(r: HistoryRollup, year: string): Bucket[] {
     return r.months.get(k) ?? { key: k, sessions: 0, hours: 0, estimatedHours: 0, unknownTime: 0, activeDays: 0 };
   });
 }
+
+/** A yearly summary row (yearly_totals) from years without per-session records. */
+export interface YearlyTotal {
+  year: number;
+  category: string;
+  distance_m: number | null;
+  duration_seconds: number | null;
+}
+
+export interface YearHours {
+  key: string;
+  /** Hours shown for the year. */
+  hours: number;
+  /** Hours from session records (null when there are none for that year). */
+  recordedHours: number | null;
+  /** Hours from the yearly log (null when there is no log for that year). */
+  loggedHours: number | null;
+  /** Which figure `hours` is: the session records or the yearly log. */
+  from: "sessions" | "log";
+  /** Sessions recorded that year (null when only the log exists). */
+  sessions: number | null;
+}
+
+/**
+ * Hours per year, combining session records with the yearly log. The log is the owner's
+ * full-year total, so it is used when it is larger than what the session records add up to
+ * (records can be incomplete, e.g. golf or rides not on the watch). Sessions are never invented.
+ */
+export function yearsWithLog(years: Bucket[], totals: YearlyTotal[]): YearHours[] {
+  const logged = new Map<string, number>();
+  for (const t of totals) {
+    if (t.duration_seconds == null) continue;
+    const k = String(t.year);
+    logged.set(k, (logged.get(k) ?? 0) + t.duration_seconds / 3600);
+  }
+  const rec = new Map(years.map((y) => [y.key, y]));
+  const keys = [...new Set([...rec.keys(), ...logged.keys()])].sort();
+  return keys.map((k) => {
+    const r = rec.get(k);
+    const l = logged.get(k) ?? null;
+    const recordedHours = r ? r.hours : null;
+    const useLog = l != null && (recordedHours == null || l > recordedHours);
+    return { key: k, hours: useLog ? l! : recordedHours ?? 0, recordedHours, loggedHours: l, from: useLog ? "log" : "sessions", sessions: r ? r.sessions : null };
+  });
+}

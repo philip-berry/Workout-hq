@@ -6,6 +6,7 @@ const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 54399);
 const USER = { id: "11111111-1111-4111-8111-111111111111", aud: "authenticated", role: "authenticated", email: "e2e@example.test", user_metadata: {}, app_metadata: {}, created_at: new Date().toISOString() };
 const TOKEN = "e2e-access-token";
 const TABLES = { activities: [], activity_sets: [], recovery_checkins: [], workout_sessions: [], workout_import_rows: [] };
+const BASE_TABLES = Object.keys(TABLES);
 const PK = { workout_import_rows: ["user_id", "source", "row_number"], recovery_checkins: ["user_id", "date"] };
 
 function session() {
@@ -45,8 +46,10 @@ const server = http.createServer(async (req, res) => {
   for await (const c of req) body += c;
   const json = body ? JSON.parse(body) : null;
 
-  if (url.pathname === "/__reset") { for (const k of Object.keys(TABLES)) TABLES[k] = []; USER.user_metadata = {}; return send(res, 200, { ok: true }); }
+  if (url.pathname === "/__reset") { for (const k of Object.keys(TABLES)) { if (BASE_TABLES.includes(k)) TABLES[k] = []; else delete TABLES[k]; } USER.user_metadata = {}; return send(res, 200, { ok: true }); }
   if (url.pathname === "/__dump") return send(res, 200, TABLES);
+  // Opt-in tables from later migrations (the default mock mirrors the pre-migration schema).
+  if (url.pathname.startsWith("/__enable/")) { const t = url.pathname.slice(10); if (/^\w+$/.test(t) && !(t in TABLES)) TABLES[t] = []; return send(res, 200, { ok: true }); }
   if (url.pathname === "/auth/v1/token") return send(res, 200, session());
   if (url.pathname === "/auth/v1/logout") return send(res, 204);
   if (url.pathname === "/auth/v1/user") {

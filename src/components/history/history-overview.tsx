@@ -5,8 +5,9 @@ import { Empty, Section, Stat, fmt } from "@/components/common/ui-bits";
 import { LabeledBars } from "@/components/charts/charts";
 import { CalendarHeatmap, ValueBars } from "@/components/charts/history-charts";
 import { CATEGORY_META, type AnyCategory } from "@/lib/activities/categories";
-import { fetchAllActivities, fetchAllSetTimings } from "@/lib/data/queries";
-import { historyRollup, monthsOfYear, type SetTiming } from "@/lib/analytics/history";
+import { fetchAllActivities, fetchAllSetTimings, fetchYearlyTotals } from "@/lib/data/queries";
+import { historyRollup, monthsOfYear, yearsWithLog, type SetTiming, type YearlyTotal } from "@/lib/analytics/history";
+import { metersToDisplay, metersToSwim, type UnitPrefs } from "@/lib/units";
 import { localDateKey, todayKey } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -24,8 +25,9 @@ export function useHistoryData() {
   return { acts, timings, byAct };
 }
 
-export function HistoryOverview({ tz }: { tz: string }) {
+export function HistoryOverview({ tz, units }: { tz: string; units: UnitPrefs }) {
   const { acts, timings, byAct } = useHistoryData();
+  const totals = useQuery({ queryKey: ["yearly-totals"], queryFn: fetchYearlyTotals, staleTime: 10 * 60_000 });
   const [metric, setMetric] = useState<"sessions" | "hours">("sessions");
   const today = todayKey(tz);
   const thisYear = today.slice(0, 4);
@@ -71,7 +73,18 @@ export function HistoryOverview({ tz }: { tz: string }) {
     value: year === thisYear && m.key > today.slice(0, 7) ? 0 : val(m),
     sub: metric === "sessions" ? `${fmt(m.hours, 1)} h` : `${m.sessions} sessions`,
   }));
-  const yearBars = r.years.map((y) => ({ key: y.key, label: `’${y.key.slice(2)}`, value: val(y), sub: metric === "sessions" ? `${fmt(y.hours, 0)} h` : `${y.sessions} sessions` }));
+  const withLog = yearsWithLog(r.years, totals.data ?? []);
+  const recordedYears = new Set(r.years.map((y) => y.key));
+  const yearBars = metric === "sessions"
+    ? r.years.map((y) => ({ key: y.key, label: `’${y.key.slice(2)}`, value: y.sessions, sub: `${fmt(y.hours, 0)} h` }))
+    : withLog.map((y) => ({
+        key: y.key,
+        label: `’${y.key.slice(2)}`,
+        value: Math.round(y.hours),
+        outlined: y.from === "log",
+        sub: y.from === "log" ? `from your yearly log${y.recordedHours ? ` (${fmt(y.recordedHours, 0)} h recorded)` : ""}` : y.sessions != null ? `${y.sessions} sessions` : undefined,
+      }));
+  const anyLog = metric === "hours" && withLog.some((y) => y.from === "log");
   const cats = [...(r.categories.get(year)?.entries() ?? [])]
     .map(([c, x]) => ({ c, v: metric === "sessions" ? x.sessions : x.hours }))
     .filter((x) => x.v > 0)
@@ -103,8 +116,10 @@ export function HistoryOverview({ tz }: { tz: string }) {
 
       <Section title={`${metric === "sessions" ? "Sessions" : "Hours"} by year`}>
         <div className="rounded-2xl bg-card p-3">
-          <ValueBars data={yearBars} unit={unit} dp={metric === "sessions" ? 0 : 0} highlight={year} onPick={setYear} />
-          <p className="px-1 text-xs text-muted-foreground">Tap a year to see it by month.</p>
+          <ValueBars data={yearBars} unit={unit} dp={0} highlight={year} onPick={(k) => recordedYears.has(k) && setYear(k)} />
+          <p className="px-1 text-xs text-muted-foreground">
+            Tap a year to see it by month.{anyLog ? " Dashed bars are totals from your yearly log (no session records for those years, or more than was recorded)." : ""}
+          </p>
         </div>
       </Section>
 
@@ -126,10 +141,74 @@ export function HistoryOverview({ tz }: { tz: string }) {
         </Section>
       )}
 
+      {(totals.data?.length ?? 0) > 0 && <YearlyLogTable totals={totals.data!} units={units} recorded={r.years} />}
+
       <p className="mt-4 text-xs text-muted-foreground">
         A session is one visit: imported activities logged together count once. Hours use recorded durations; where none was recorded (most imported workouts), time is estimated from sets at about 2 minutes per set, capped at 3 hours.
         {yb.unknownTime ? ` ${yb.unknownTime} activities in ${year} have no time information and add no hours.` : ""}
       </p>
     </div>
+  );
+}
+
+const LOG_COLS = ["Running", "Cycling", "Swimming", "Strength", "Golf"] as const;
+
+/** The owner's yearly log (years before session records, or alongside them), as a table. */
+function YearlyLogTable({ totals, units, recorded }: { totals: YearlyTotal[]; units: UnitPrefs; recorded: { key: string; sessions: number }[] }) {
+  const years = [...new Set(totals.map((t) => t.year))].sort((a, b) => b - a);
+  const get = (y: number, c: string) => totals.find((t) => t.year === y && t.category === c);
+  const dist = (t: YearlyTotal | undefined, swim = false) =>
+    t?.distance_m == null ? null : swim ? `${fmt(metersToSwim(t.distance_m, units.swim))} ${units.swim}` : `${fmt(metersToDisplay(t.distance_m, units.distance, 1), 1)} ${units.distance}`;
+  const hrs = (t: YearlyTotal | undefined) => (t?.duration_seconds == null ? null : `${fmt(t.duration_seconds / 3600, 0)} h`);
+  const rec = new Map(recorded.map((y) => [y.key, y.sessions]));
+  const cell = (main: string | null, sub?: string | null) => (
+    <td className="whitespace-nowrap px-2 py-1.5 text-right align-top tabular">
+      {main ?? "—"}
+      {sub && <div className="text-[11px] text-muted-foreground">{sub}</div>}
+    </td>
+  );
+  return (
+    <Section title="Yearly log">
+      <div className="overflow-x-auto rounded-2xl bg-card p-2">
+        <table className="w-full min-w-[520px] text-sm">
+          <caption className="sr-only">Yearly training totals from your log</caption>
+          <thead>
+            <tr className="text-xs text-muted-foreground">
+              <th scope="col" className="px-2 py-1 text-left font-medium">Year</th>
+              <th scope="col" className="px-2 py-1 text-right font-medium">Run</th>
+              <th scope="col" className="px-2 py-1 text-right font-medium">Bike</th>
+              <th scope="col" className="px-2 py-1 text-right font-medium">Swim</th>
+              <th scope="col" className="px-2 py-1 text-right font-medium">Strength</th>
+              <th scope="col" className="px-2 py-1 text-right font-medium">Golf</th>
+              <th scope="col" className="px-2 py-1 text-right font-medium">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {years.map((y) => {
+              const total = LOG_COLS.reduce<number | null>((s, c) => {
+                const d = get(y, c)?.duration_seconds;
+                return d == null ? s : (s ?? 0) + d;
+              }, null);
+              const sessions = rec.get(String(y));
+              return (
+                <tr key={y} className="border-t border-border">
+                  <th scope="row" className="whitespace-nowrap px-2 py-1.5 text-left align-top font-semibold">
+                    {y}
+                    {sessions != null && <div className="text-[11px] font-normal text-muted-foreground">{sessions} {sessions === 1 ? "session" : "sessions"} recorded</div>}
+                  </th>
+                  {cell(dist(get(y, "Running")), hrs(get(y, "Running")))}
+                  {cell(dist(get(y, "Cycling")), hrs(get(y, "Cycling")))}
+                  {cell(dist(get(y, "Swimming"), true), hrs(get(y, "Swimming")))}
+                  {cell(hrs(get(y, "Strength")))}
+                  {cell(hrs(get(y, "Golf")))}
+                  {cell(total == null ? null : `${fmt(total / 3600, 0)} h`)}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-1 px-1 text-xs text-muted-foreground">From your Sports spreadsheet: yearly totals only, so these years have no individual sessions.</p>
+    </Section>
   );
 }

@@ -179,3 +179,10 @@ export async function exerciseNameCounts(): Promise<Array<{ name: string; count:
   }
   return [...counts.entries()].map(([name, count]) => ({ name, count }));
 }
+
+/** Yearly totals from years without session records. [] before the yearly_totals migration. */
+export async function fetchYearlyTotals(): Promise<Array<{ year: number; category: string; distance_m: number | null; duration_seconds: number | null; source: string }>> {
+  const r = await getSupabase().from("yearly_totals").select("year,category,distance_m,duration_seconds,source").order("year");
+  if (r.error) return [];
+  return (r.data ?? []).map((x) => ({ ...x, distance_m: x.distance_m == null ? null : Number(x.distance_m) }));
+}

@@ -57,7 +57,7 @@ export default function HistoryPage() {
         ))}
       </div>
       {view === "overview" ? (
-        <HistoryOverview tz={tz} />
+        <HistoryOverview tz={tz} units={prefs.units} />
       ) : view === "calendar" ? (
         <CalendarView tz={tz} onPickDay={(d) => { setFrom(d); setTo(d); setView("list"); }} />
       ) : (

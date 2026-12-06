@@ -10,7 +10,8 @@ const tooltipStyle = {
   cursor: { fill: "color-mix(in oklch, var(--foreground) 6%, transparent)" },
 };
 
-export interface BarDatum { key: string; label: string; value: number; sub?: string }
+/** `outlined`: the value comes from a summary (yearly log) rather than session records. */
+export interface BarDatum { key: string; label: string; value: number; sub?: string; outlined?: boolean }
 
 const nf = (v: number, dp = 0) => v.toLocaleString("en-US", { maximumFractionDigits: dp });
 
@@ -45,7 +46,13 @@ export function ValueBars({
           />
           <Bar dataKey="value" isAnimationActive={false} radius={[4, 4, 0, 0]} maxBarSize={36} onClick={onPick ? (d) => onPick((d as unknown as BarDatum).key) : undefined} cursor={onPick ? "pointer" : undefined}>
             {data.map((d) => (
-              <Cell key={d.key} fill={!highlight || d.key === highlight ? color : `color-mix(in oklch, ${color} 45%, var(--muted))`} />
+              <Cell
+                key={d.key}
+                fill={d.outlined ? `color-mix(in oklch, ${color} 22%, transparent)` : !highlight || d.key === highlight ? color : `color-mix(in oklch, ${color} 45%, var(--muted))`}
+                stroke={d.outlined ? color : undefined}
+                strokeWidth={d.outlined ? 1.5 : 0}
+                strokeDasharray={d.outlined ? "3 2" : undefined}
+              />
             ))}
             {showLabels && <LabelList dataKey="value" position="top" fontSize={10} fill="var(--muted-foreground)" formatter={(v: unknown) => (Number(v) ? nf(Number(v), dp) : "")} />}
           </Bar>

@@ -14,7 +14,7 @@ Next 16 differs from older versions: `middleware` is now `src/proxy.ts`; read `n
 - `src/lib/analytics/` volume/e1RM/PRs, swim, summaries, readiness (pure, unit-tested)
 - `src/lib/integrations/` Strava mapping/dedupe (pure) + server client · `src/components/recovery` muscle body map
 - `src/lib/nl/` plain-language workout parser (pure; `/log` page and `/api/v1/activities/from-text`)
-- `src/lib/import/` CSV parse/validate, classify, normalize (pure; also used by `scripts/import-check.ts`)
+- `src/lib/import/` CSV parse/validate, classify, normalize (pure; also used by `scripts/import-check.ts`); `garmin.ts` FIT session mapping (see `docs/garmin-import.md`)
 - `src/lib/validation/schemas.ts` Zod schemas, including per-category `activities.metrics`
 - `supabase/migrations/` additive migrations · `supabase/tests/` RLS isolation SQL
 - `tests/unit` (Vitest) · `tests/e2e` (Playwright + `mock-supabase.mjs`)

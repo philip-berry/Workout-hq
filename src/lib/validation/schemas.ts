@@ -31,10 +31,11 @@ export const blockInputSchema = z.object({
 });
 
 /** Activity-specific JSONB (`activities.metrics`). Unknown keys are rejected per category. */
-/** Keys written by the system (import grouping, Strava link), allowed on every category. */
+/** Keys written by the system (import grouping, Strava/Garmin provenance), allowed on every category. */
 const SYSTEM_METRICS = {
   activity_group: z.string().max(200).optional(),
   strava: z.record(z.string(), z.unknown()).optional(),
+  garmin: z.record(z.string(), z.unknown()).optional(),
 };
 
 export const metricsByCategory = {

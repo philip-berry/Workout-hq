@@ -147,6 +147,26 @@ test("recovery body map reflects logged sets; history overview and Today card re
   await expect(page.getByText("Legs")).toBeVisible();
 });
 
+test("history shows the yearly log and dashed log-only years when yearly_totals exists", async ({ page }) => {
+  await seedStrength();
+  await fetch(`${MOCK}/__enable/yearly_totals`);
+  const H = { "content-type": "application/json", authorization: "Bearer e2e-access-token", apikey: "x" };
+  const user_id = "11111111-1111-4111-8111-111111111111";
+  await fetch(`${MOCK}/rest/v1/yearly_totals`, { method: "POST", headers: H, body: JSON.stringify([
+    { user_id, year: 2015, category: "Running", distance_m: 83685.9, duration_seconds: 27720, source: "sports_spreadsheet" },
+    { user_id, year: 2015, category: "Strength", distance_m: null, duration_seconds: 473400, source: "sports_spreadsheet" },
+  ]) });
+  await signIn(page);
+  await page.goto("/history");
+  await expect(page.getByRole("heading", { name: "Yearly log" })).toBeVisible();
+  const row = page.getByRole("row", { name: /2015/ });
+  await expect(row).toContainText("52 mi");
+  await expect(row).toContainText("132 h"); // strength
+  await expect(row).toContainText("139 h"); // total
+  await page.getByRole("tab", { name: "Hours" }).click();
+  await expect(page.getByText(/Dashed bars are totals from your yearly log/)).toBeVisible();
+});
+
 test("strava webhook handshake is refused without configuration; settings degrades gracefully", async ({ page, request }) => {
   const r = await request.get("/api/integrations/strava/webhook?hub.mode=subscribe&hub.verify_token=x&hub.challenge=abc");
   expect(r.status()).toBe(403);
