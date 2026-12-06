@@ -11,6 +11,7 @@ export async function GET(req: NextRequest, rc: RouteContext<"/api/v1/exercises/
       .select("id,activity_id,exercise,position,reps,weight_kg,duration_seconds,distance_m,metrics,notes")
       .eq("user_id", userId)
       .ilike("exercise", name.replace(/[%_\\]/g, (c) => `\\${c}`))
+      .order("id")
       .range(offset, offset + limit - 1);
     dbError(sets.error);
     const ids = [...new Set((sets.data ?? []).map((s) => s.activity_id))];

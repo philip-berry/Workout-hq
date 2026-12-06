@@ -5,14 +5,14 @@ import { estimateOneRepMax } from "@/lib/analytics/strength";
 export const GET = v1("analytics:read", async ({ db, userId }) => {
   const acts = new Map<string, string>();
   for (let off = 0; off < 50000; off += 1000) {
-    const r = await db.from("activities").select("id,started_at").eq("user_id", userId).eq("completed", true).eq("category", "Strength").range(off, off + 999);
+    const r = await db.from("activities").select("id,started_at").eq("user_id", userId).eq("completed", true).eq("category", "Strength").order("id").range(off, off + 999);
     dbError(r.error);
     for (const a of r.data ?? []) acts.set(a.id, a.started_at);
     if ((r.data?.length ?? 0) < 1000) break;
   }
   const best = new Map<string, { max_weight_kg: number; max_weight_reps: number; max_weight_at: string; best_e1rm_kg: number | null; best_e1rm_at: string | null }>();
   for (let off = 0; off < 100000; off += 1000) {
-    const r = await db.from("activity_sets").select("activity_id,exercise,reps,weight_kg,metrics").eq("user_id", userId).gt("weight_kg", 0).range(off, off + 999);
+    const r = await db.from("activity_sets").select("activity_id,exercise,reps,weight_kg,metrics").eq("user_id", userId).gt("weight_kg", 0).order("id").range(off, off + 999);
     dbError(r.error);
     for (const s of r.data ?? []) {
       const at = acts.get(s.activity_id);

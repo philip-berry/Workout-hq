@@ -20,7 +20,7 @@ export async function fetchActivities(opts: {
   offset?: number;
   ids?: string[];
 } = {}): Promise<ActivityRow[]> {
-  let q = getSupabase().from("activities").select(ACT_COLS).order("started_at", { ascending: false });
+  let q = getSupabase().from("activities").select(ACT_COLS).order("started_at", { ascending: false }).order("id");
   if (opts.from) q = q.gte("started_at", opts.from);
   if (opts.to) q = q.lt("started_at", opts.to);
   if (opts.category) q = q.eq("category", opts.category);
@@ -57,7 +57,7 @@ export async function fetchSetsForActivities(ids: string[]): Promise<ActivitySet
   for (let i = 0; i < ids.length; i += 150) {
     const chunk = ids.slice(i, i + 150);
     for (let offset = 0; ; offset += 1000) {
-      const r = await getSupabase().from("activity_sets").select(SET_COLS).in("activity_id", chunk).order("position").range(offset, offset + 999);
+      const r = await getSupabase().from("activity_sets").select(SET_COLS).in("activity_id", chunk).order("activity_id").order("position").order("id").range(offset, offset + 999);
       const rows = check(r) as ActivitySetRow[];
       out.push(...rows);
       if (rows.length < 1000) break;
@@ -93,7 +93,7 @@ export async function searchExerciseActivityIds(term: string): Promise<string[]>
 export async function distinctExerciseNames(): Promise<string[]> {
   const out = new Set<string>();
   for (let offset = 0; offset < 30000; offset += 1000) {
-    const r = await getSupabase().from("activity_sets").select("exercise").range(offset, offset + 999);
+    const r = await getSupabase().from("activity_sets").select("exercise").order("id").range(offset, offset + 999);
     const rows = check(r) as { exercise: string }[];
     rows.forEach((x) => out.add(x.exercise));
     if (rows.length < 1000) break;

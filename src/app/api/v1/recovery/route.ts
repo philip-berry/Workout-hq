@@ -3,7 +3,7 @@ import { recoveryCreateSchema } from "@/lib/validation/schemas";
 
 export const GET = v1("recovery:read", async ({ db, userId, req }) => {
   const { limit, offset } = pagination(req);
-  const r = await db.from("recovery_checkins").select("*").eq("user_id", userId).order("date", { ascending: false }).range(offset, offset + limit - 1);
+  const r = await db.from("recovery_checkins").select("*").eq("user_id", userId).order("date", { ascending: false }).order("id").range(offset, offset + limit - 1);
   dbError(r.error);
   return { data: r.data, pagination: { limit, offset }, scale: "1–5. energy: higher is better; soreness/hips/back/shoulders/stress: higher is worse; sleep_quality: higher is better." };
 });

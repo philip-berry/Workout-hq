@@ -112,7 +112,7 @@ function ExportButton({ userId }: { userId: string }) {
       for (const t of ["activities", "activity_sets", "recovery_checkins", "workout_sessions", "workout_templates", "planned_workouts", "import_batches"]) {
         const rows: unknown[] = [];
         for (let off = 0; ; off += 1000) {
-          const r = await db.from(t).select("*").eq("user_id", userId).range(off, off + 999);
+          const r = await db.from(t).select("*").eq("user_id", userId).order("id").range(off, off + 999);
           if (r.error) break; // table may not exist yet
           rows.push(...r.data);
           if (r.data.length < 1000) break;

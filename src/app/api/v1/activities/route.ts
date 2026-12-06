@@ -5,7 +5,7 @@ import { anyCategorySchema, activityCreateSchema } from "@/lib/validation/schema
 export const GET = v1("activities:read", async ({ db, userId, req }) => {
   const { limit, offset } = pagination(req);
   const sp = req.nextUrl.searchParams;
-  let q = db.from("activities").select(ACT_COLS, { count: "exact" }).eq("user_id", userId).order("started_at", { ascending: false }).range(offset, offset + limit - 1);
+  let q = db.from("activities").select(ACT_COLS, { count: "exact" }).eq("user_id", userId).order("started_at", { ascending: false }).order("id").range(offset, offset + limit - 1);
   const cat = sp.get("category");
   if (cat) q = q.eq("category", anyCategorySchema.parse(cat));
   if (sp.get("from")) q = q.gte("started_at", new Date(sp.get("from")!).toISOString());
