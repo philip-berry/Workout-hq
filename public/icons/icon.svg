@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="0" fill="#0b0d10"/>
+  <g fill="none" stroke="#4fe0b5" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M96 300h72l40-112 64 200 48-136 26 48h70"/>
+  </g>
+  <text x="256" y="138" text-anchor="middle" font-family="-apple-system,Helvetica,Arial,sans-serif" font-size="64" font-weight="800" fill="#f2f4f7" letter-spacing="6">HQ</text>
+</svg>

@@ -1,0 +1,57 @@
+# Development status
+
+_Last updated: 2026-12-06 · branch `claude/workout-hq-handoff-l9pawk`_
+
+## Environment findings (verified 2026-12-06)
+- **GitHub** `philip-berry/Workout-hq`: the repository was **empty**, with no commits. This branch is its first code. It is public; making it private is recommended (owner action).
+- **Vercel** `workout-hq` (ber-tech): one production deployment, `READY`, uploaded from the CLI as a single static `index.html`. There is **no Git connection** and the framework is set to "Other". Env vars could not be listed with the available permissions.
+- **Supabase** `erhsmgnajzogbgxmwyza`: the five known tables exist with exactly the documented columns. `anon` has no access. No other handoff tables exist. Details: `docs/database.md`.
+
+## Completed and verified
+| Area | Verification |
+|---|---|
+| Next.js 16 + TS + Tailwind + shadcn/ui app, repo structure, CLAUDE.md, AGENTS.md | `npm run build` ✓ |
+| Auth with the existing Supabase project: sign in, sign up, password reset, email confirm route, protected routes (proxy) | e2e redirect test ✓ (against the mock; not yet against production auth) |
+| Mobile shell: 5 bottom tabs, profile sheet, safe areas, dark default with optional light theme | iPhone-viewport screenshots ✓ |
+| Live workout engine: timestamp timers, pause and resume, rest timer, autosave to device, background sync, idempotent client ids, refresh recovery, offline queue, pending-sync indicator, leave-page guard | e2e: refresh survival ✓, offline → reconnect sync ✓ |
+| Strength: library of 46 exercises plus custom, weighted, bodyweight, assisted and timed kinds, warm-up/working/drop/failure sets, previous performance, PR detection, supersets, reorder, notes | e2e ✓; unit tests for volume, e1RM and PRs ✓ |
+| Swimming: pool length and unit, phases, N×distance segments, stroke and type, send-off interval, per-rep actual time, pace per 100 | e2e (4×100 yd) ✓; unit ✓ |
+| Cycling and running (metrics, splits and intervals), mobility (areas, sides, holds, stiffness before and after), golf (rounds, range, practice, score to par), sauna and steam (dedicated round timer and fields) | type-checked and built; **not yet e2e-tested per category** |
+| Log a past session, edit, delete, repeat, save as template (after migration), templates and planned workouts in Train and Today (after migration) | built; repeat and edit reuse the tested draft engine |
+| History: feed, calendar, category and date filters, exercise search, detail, prototype `workout_sessions` log | built |
+| Analytics: 5 periods, consistency, distribution, strength volume, e1RM and max progression, best lifts, swim, run and ride distance, mobility, sauna and steam minutes, golf | built; summary logic unit-tested |
+| Recovery: check-in on the existing table, scale explanations, trends, readiness estimate (labelled as an estimate) | e2e ✓; unit ✓ |
+| Units and timezone preferences (auth user_metadata), canonical storage | unit ✓; e2e confirms 225 lb is stored as 102.06 kg |
+| Import: in-browser CSV dry run, raw storage, reconciliation, normalization with deterministic ids, CLI dry run, API endpoint | unit tests on a synthetic fixture ✓; **not run on the real CSV (not available here)** |
+| `/api/v1`: 15 endpoints, scoped bearer credentials, rate limit, idempotency, audit log, Zod validation, OpenAPI spec | build ✓; unauthenticated and invalid-token e2e ✓; **authenticated token paths not tested** (need the migration and secret key) |
+| PWA: manifest, icons, apple-touch-icon, standalone, a service worker that caches static assets only, offline page, local data cleared on logout | manifest and sw e2e ✓; **not yet installed on a physical iPhone** |
+| Security: RLS migration, cross-user SQL test, security headers, gitleaks and CSV guard in CI | **RLS test not executed** (no dev database) |
+
+## Test results (this commit)
+- `npm run typecheck` ✓ · `npm run lint` ✓ (0 problems) · `npm test` ✓ 7 files / 23 tests · `npm run build` ✓ · `npm run test:e2e` ✓ 5/5
+
+## Remaining
+1. Owner: apply `supabase/migrations/20261206120000_foundation_additive.sql` (see the decisions below).
+2. Owner: connect Vercel to GitHub, set the framework to Next.js, set env vars (`docs/deployment.md`), then merge to deploy. The live site is still the old prototype.
+3. Run the historical import with the real CSV and reconcile it against the source counts (11,489 rows and 998 timestamps, unverified).
+4. Verify on a physical iPhone: install, one-handed use, timers after the screen locks, offline in the gym.
+5. Test authenticated API paths with a real credential, and run the RLS isolation SQL on a dev database.
+6. Add e2e coverage for cycling, running, mobility, golf, steam, edit and repeat, and the import UI.
+7. Missing from the handoff, not yet built: training-plan management UI, planned vs completed comparison view, self-service account deletion, exercise alias management UI, custom exercise persistence (custom names already work through history), migration of legacy `workout_sessions`.
+8. Future phases: React Native/Expo, Apple Health, native notifications and background timers. **None of these are implemented, and Apple Health sync does not work.**
+
+## Known limitations
+- iOS may suspend the PWA. Timers stay correct because they are timestamp-based, but there are no lock-screen or background alerts.
+- The rate limit is per server instance.
+- With no dev Supabase project, local development and previews would use production, protected by RLS.
+- Sync deletes and re-inserts an activity's sets. That is safe because every value is on the device, but it is not atomic.
+- Default timezone and units come from the browser until changed in Settings.
+
+## Decisions requiring owner approval
+1. **Apply the foundation migration to production?** It is additive and idempotent; back up first.
+2. **Create a separate dev Supabase project** for local and preview use? Recommended.
+3. **Connect Vercel to GitHub and set `SUPABASE_SECRET_KEY`** (needed only for the external API).
+4. **Make the GitHub repository private.**
+5. **Migrate legacy `workout_sessions` rows** into `activities`, or keep them as the read-only log?
+6. **Meaning of the CSV `multiplier` column.** It is preserved but not applied to volume. Confirm whether it means ×2 for unilateral or dumbbell pairs.
+7. **Exercise classification** of the "needs review" list after the import dry run, together with ChatGPT.

@@ -1,0 +1,157 @@
+"use client";
+import { getSupabase } from "@/lib/supabase/client";
+import type { ActivityRow, ActivitySetRow } from "@/lib/workout/types";
+import type { AnyCategory } from "@/lib/activities/categories";
+
+const ACT_COLS = "id,user_id,category,title,started_at,duration_seconds,completed,metrics,notes";
+const SET_COLS = "id,user_id,activity_id,exercise,position,reps,weight_kg,duration_seconds,distance_m,metrics,notes";
+
+function check<T>(r: { data: T | null; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data as T;
+}
+
+export async function fetchActivities(opts: {
+  from?: string;
+  to?: string;
+  category?: AnyCategory | null;
+  completedOnly?: boolean;
+  limit?: number;
+  offset?: number;
+  ids?: string[];
+} = {}): Promise<ActivityRow[]> {
+  let q = getSupabase().from("activities").select(ACT_COLS).order("started_at", { ascending: false });
+  if (opts.from) q = q.gte("started_at", opts.from);
+  if (opts.to) q = q.lt("started_at", opts.to);
+  if (opts.category) q = q.eq("category", opts.category);
+  if (opts.completedOnly) q = q.eq("completed", true);
+  if (opts.ids) q = q.in("id", opts.ids);
+  const limit = opts.limit ?? 1000;
+  q = q.range(opts.offset ?? 0, (opts.offset ?? 0) + limit - 1);
+  return check(await q) as ActivityRow[];
+}
+
+/** Fetch all rows in pages (PostgREST caps responses at 1000 by default). */
+export async function fetchAllActivities(opts: { from?: string; to?: string; category?: AnyCategory | null } = {}) {
+  const out: ActivityRow[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const page = await fetchActivities({ ...opts, completedOnly: true, limit: 1000, offset });
+    out.push(...page);
+    if (page.length < 1000 || out.length > 50000) break;
+  }
+  return out;
+}
+
+export async function fetchActivity(id: string) {
+  const db = getSupabase();
+  const [a, s] = await Promise.all([
+    db.from("activities").select(ACT_COLS).eq("id", id).maybeSingle(),
+    db.from("activity_sets").select(SET_COLS).eq("activity_id", id).order("position"),
+  ]);
+  return { activity: check(a) as ActivityRow | null, sets: check(s) as ActivitySetRow[] };
+}
+
+export async function fetchSetsForActivities(ids: string[]): Promise<ActivitySetRow[]> {
+  if (!ids.length) return [];
+  const out: ActivitySetRow[] = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const chunk = ids.slice(i, i + 150);
+    for (let offset = 0; ; offset += 1000) {
+      const r = await getSupabase().from("activity_sets").select(SET_COLS).in("activity_id", chunk).order("position").range(offset, offset + 999);
+      const rows = check(r) as ActivitySetRow[];
+      out.push(...rows);
+      if (rows.length < 1000) break;
+    }
+  }
+  return out;
+}
+
+/** Previous sets for an exercise (case-insensitive exact name), newest first, with dates. */
+export async function fetchExerciseHistory(exercise: string, opts: { excludeActivityId?: string; limit?: number } = {}) {
+  const db = getSupabase();
+  let q = db.from("activity_sets").select(SET_COLS).ilike("exercise", exercise.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(opts.limit ?? 400);
+  if (opts.excludeActivityId) q = q.neq("activity_id", opts.excludeActivityId);
+  const sets = check(await q) as ActivitySetRow[];
+  const ids = [...new Set(sets.map((s) => s.activity_id))];
+  const acts = ids.length ? await fetchActivities({ ids, completedOnly: true, limit: ids.length }) : [];
+  const byId = new Map(acts.map((a) => [a.id, a]));
+  return sets
+    .filter((s) => byId.has(s.activity_id))
+    .map((s) => ({ ...s, started_at: byId.get(s.activity_id)!.started_at }))
+    .sort((a, b) => (a.started_at === b.started_at ? a.position - b.position : b.started_at.localeCompare(a.started_at)));
+}
+
+export async function searchExerciseActivityIds(term: string): Promise<string[]> {
+  const r = await getSupabase()
+    .from("activity_sets")
+    .select("activity_id")
+    .ilike("exercise", `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`)
+    .limit(2000);
+  return [...new Set((check(r) as { activity_id: string }[]).map((x) => x.activity_id))];
+}
+
+export async function distinctExerciseNames(): Promise<string[]> {
+  const out = new Set<string>();
+  for (let offset = 0; offset < 30000; offset += 1000) {
+    const r = await getSupabase().from("activity_sets").select("exercise").range(offset, offset + 999);
+    const rows = check(r) as { exercise: string }[];
+    rows.forEach((x) => out.add(x.exercise));
+    if (rows.length < 1000) break;
+  }
+  return [...out].sort((a, b) => a.localeCompare(b));
+}
+
+export interface RecoveryRow {
+  id: string;
+  user_id: string;
+  date: string;
+  energy: number;
+  soreness: number;
+  hips: number;
+  back: number;
+  shoulders: number;
+  sleep_hours?: number | null;
+  sleep_quality?: number | null;
+  stress?: number | null;
+  notes?: string | null;
+}
+
+export async function fetchRecovery(limit = 60): Promise<RecoveryRow[]> {
+  const r = await getSupabase().from("recovery_checkins").select("*").order("date", { ascending: false }).limit(limit);
+  return check(r) as RecoveryRow[];
+}
+
+export interface LegacySession {
+  id: string;
+  date: string;
+  title: string;
+  category: string;
+  minutes: number | null;
+  yards: number | null;
+  notes: string | null;
+  completed: boolean;
+}
+
+export async function fetchLegacySessions(): Promise<LegacySession[]> {
+  const r = await getSupabase().from("workout_sessions").select("id,date,title,category,minutes,yards,notes,completed").order("date", { ascending: false }).limit(500);
+  return check(r) as LegacySession[];
+}
+
+/** Whether the foundation migration has been applied (feature detection). */
+let migrationCache: Promise<boolean> | null = null;
+export function hasFoundationMigration(): Promise<boolean> {
+  if (!migrationCache) {
+    migrationCache = Promise.resolve(
+      getSupabase().from("profiles").select("user_id", { head: true, count: "exact" }),
+    ).then(({ error }) => !error);
+  }
+  return migrationCache;
+}
+
+export async function deleteActivity(id: string, userId: string) {
+  const db = getSupabase();
+  const s = await db.from("activity_sets").delete().eq("activity_id", id).eq("user_id", userId);
+  if (s.error) throw new Error(s.error.message);
+  const a = await db.from("activities").delete().eq("id", id).eq("user_id", userId);
+  if (a.error) throw new Error(a.error.message);
+}

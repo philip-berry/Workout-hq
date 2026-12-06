@@ -1,0 +1,27 @@
+import { test } from "@playwright/test";
+const OUT = process.env.SCREEN_DIR;
+test.skip(!OUT, "screenshots only when SCREEN_DIR is set");
+test("screens", async ({ page }) => {
+  await fetch("http://127.0.0.1:54399/__reset");
+  await page.goto("/login");
+  await page.screenshot({ path: `${OUT}/login.png` });
+  await page.getByLabel("Email").fill("e2e@example.test");
+  await page.getByLabel("Password").fill("password123");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/today/);
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${OUT}/today.png`, fullPage: true });
+  await page.goto("/train");
+  await page.screenshot({ path: `${OUT}/train.png` });
+  await page.getByRole("button", { name: /Strength/ }).click();
+  await page.getByRole("button", { name: "Start now" }).click();
+  await page.getByRole("button", { name: "Add exercise" }).click();
+  await page.getByPlaceholder("Search exercise, muscle or equipment").fill("squat");
+  await page.getByRole("button", { name: /^Back Squat/ }).click();
+  await page.getByLabel("lb", { exact: true }).first().fill("185");
+  await page.getByLabel("Reps").first().fill("8");
+  await page.getByRole("button", { name: "Add set" }).click();
+  await page.getByRole("button", { name: "Complete set" }).first().click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/workout.png` });
+});
