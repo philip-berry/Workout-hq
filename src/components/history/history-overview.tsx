@@ -6,7 +6,7 @@ import { LabeledBars } from "@/components/charts/charts";
 import { CalendarHeatmap, ValueBars } from "@/components/charts/history-charts";
 import { CATEGORY_META, type AnyCategory } from "@/lib/activities/categories";
 import { fetchAllActivities, fetchAllSetTimings, fetchYearlyTotals } from "@/lib/data/queries";
-import { historyRollup, monthsOfYear, yearsWithLog, type SetTiming, type YearlyTotal } from "@/lib/analytics/history";
+import { historyRollup, monthsOfYear, yearlyLogRows, yearsWithLog, type LogCell, type LogRow, type SetTiming } from "@/lib/analytics/history";
 import { metersToDisplay, metersToSwim, type UnitPrefs } from "@/lib/units";
 import { localDateKey, todayKey } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,7 @@ export function HistoryOverview({ tz, units }: { tz: string; units: UnitPrefs })
   const [year, setYear] = useState(thisYear);
 
   const r = useMemo(() => historyRollup(acts.data ?? [], byAct, tz), [acts.data, byAct, tz]);
+  const logRows = useMemo(() => yearlyLogRows(acts.data ?? [], byAct, tz, totals.data ?? []), [acts.data, byAct, tz, totals.data]);
 
   if (acts.isLoading || timings.isLoading) return <p className="text-sm text-muted-foreground">Loading history…</p>;
   if (acts.error) return <p className="text-sm text-destructive">{(acts.error as Error).message}</p>;
@@ -141,7 +142,7 @@ export function HistoryOverview({ tz, units }: { tz: string; units: UnitPrefs })
         </Section>
       )}
 
-      {(totals.data?.length ?? 0) > 0 && <YearlyLogTable totals={totals.data!} units={units} recorded={r.years} />}
+      {logRows.length > 0 && <YearlyLogTable rows={logRows} units={units} recorded={r.years} />}
 
       <p className="mt-4 text-xs text-muted-foreground">
         A session is one visit: imported activities logged together count once. Hours use recorded durations; where none was recorded (most imported workouts), time is estimated from sets at about 2 minutes per set, capped at 3 hours.
@@ -151,15 +152,11 @@ export function HistoryOverview({ tz, units }: { tz: string; units: UnitPrefs })
   );
 }
 
-const LOG_COLS = ["Running", "Cycling", "Swimming", "Strength", "Golf"] as const;
-
-/** The owner's yearly log (years before session records, or alongside them), as a table. */
-function YearlyLogTable({ totals, units, recorded }: { totals: YearlyTotal[]; units: UnitPrefs; recorded: { key: string; sessions: number }[] }) {
-  const years = [...new Set(totals.map((t) => t.year))].sort((a, b) => b - a);
-  const get = (y: number, c: string) => totals.find((t) => t.year === y && t.category === c);
-  const dist = (t: YearlyTotal | undefined, swim = false) =>
-    t?.distance_m == null ? null : swim ? `${fmt(metersToSwim(t.distance_m, units.swim))} ${units.swim}` : `${fmt(metersToDisplay(t.distance_m, units.distance, 1), 1)} ${units.distance}`;
-  const hrs = (t: YearlyTotal | undefined) => (t?.duration_seconds == null ? null : `${fmt(t.duration_seconds / 3600, 0)} h`);
+/** The yearly log: the owner's yearly totals where they exist, otherwise added up from recorded sessions. */
+function YearlyLogTable({ rows, units, recorded }: { rows: LogRow[]; units: UnitPrefs; recorded: { key: string; sessions: number }[] }) {
+  const dist = (c: LogCell, swim = false) =>
+    c.distance_m == null ? null : swim ? `${fmt(metersToSwim(c.distance_m, units.swim))} ${units.swim}` : `${fmt(metersToDisplay(c.distance_m, units.distance, 1), 1)} ${units.distance}`;
+  const hrs = (s: number | null) => (s == null ? null : `${fmt(s / 3600, 0)} h`);
   const rec = new Map(recorded.map((y) => [y.key, y.sessions]));
   const cell = (main: string | null, sub?: string | null) => (
     <td className="whitespace-nowrap px-2 py-1.5 text-right align-top tabular">
@@ -167,11 +164,13 @@ function YearlyLogTable({ totals, units, recorded }: { totals: YearlyTotal[]; un
       {sub && <div className="text-[11px] text-muted-foreground">{sub}</div>}
     </td>
   );
+  const firstRecorded = rows.filter((r) => r.from === "sessions").at(-1)?.year;
+  const logYears = rows.filter((r) => r.from === "log").map((r) => r.year);
   return (
     <Section title="Yearly log">
       <div className="overflow-x-auto rounded-2xl bg-card p-2">
         <table className="w-full min-w-[520px] text-sm">
-          <caption className="sr-only">Yearly training totals from your log</caption>
+          <caption className="sr-only">Yearly training totals</caption>
           <thead>
             <tr className="text-xs text-muted-foreground">
               <th scope="col" className="px-2 py-1 text-left font-medium">Year</th>
@@ -184,31 +183,35 @@ function YearlyLogTable({ totals, units, recorded }: { totals: YearlyTotal[]; un
             </tr>
           </thead>
           <tbody>
-            {years.map((y) => {
-              const total = LOG_COLS.reduce<number | null>((s, c) => {
-                const d = get(y, c)?.duration_seconds;
-                return d == null ? s : (s ?? 0) + d;
-              }, null);
-              const sessions = rec.get(String(y));
+            {rows.map((r) => {
+              const cols = [r.run, r.bike, r.swim, r.strength, r.golf];
+              const total = cols.reduce<number | null>((s, c) => (c.seconds == null ? s : (s ?? 0) + c.seconds), null);
+              const sessions = rec.get(String(r.year));
               return (
-                <tr key={y} className="border-t border-border">
+                <tr key={r.year} className="border-t border-border">
                   <th scope="row" className="whitespace-nowrap px-2 py-1.5 text-left align-top font-semibold">
-                    {y}
-                    {sessions != null && <div className="text-[11px] font-normal text-muted-foreground">{sessions} {sessions === 1 ? "session" : "sessions"} recorded</div>}
+                    {r.year}
+                    <div className="text-[11px] font-normal text-muted-foreground">
+                      {r.from === "log" ? "Spreadsheet" : `${sessions ?? 0} ${sessions === 1 ? "session" : "sessions"}`}
+                    </div>
                   </th>
-                  {cell(dist(get(y, "Running")), hrs(get(y, "Running")))}
-                  {cell(dist(get(y, "Cycling")), hrs(get(y, "Cycling")))}
-                  {cell(dist(get(y, "Swimming"), true), hrs(get(y, "Swimming")))}
-                  {cell(hrs(get(y, "Strength")))}
-                  {cell(hrs(get(y, "Golf")))}
-                  {cell(total == null ? null : `${fmt(total / 3600, 0)} h`)}
+                  {cell(dist(r.run), hrs(r.run.seconds))}
+                  {cell(dist(r.bike), hrs(r.bike.seconds))}
+                  {cell(dist(r.swim, true), hrs(r.swim.seconds))}
+                  {cell(hrs(r.strength.seconds))}
+                  {cell(hrs(r.golf.seconds))}
+                  {cell(hrs(total))}
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <p className="mt-1 px-1 text-xs text-muted-foreground">From your Sports spreadsheet: yearly totals only, so these years have no individual sessions.</p>
+      <p className="mt-1 px-1 text-xs text-muted-foreground">
+        Strength includes mobility, sauna, steam and other cardio.
+        {logYears.length > 0 && ` ${Math.min(...logYears)}–${Math.max(...logYears)} are yearly totals from your Sports spreadsheet.`}
+        {firstRecorded != null && ` ${firstRecorded} onward is added up from recorded sessions (time estimated from sets where none was recorded).`}
+      </p>
     </Section>
   );
 }

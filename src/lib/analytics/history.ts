@@ -158,3 +158,66 @@ export function yearsWithLog(years: Bucket[], totals: YearlyTotal[]): YearHours[
     return { key: k, hours: useLog ? l! : recordedHours ?? 0, recordedHours, loggedHours: l, from: useLog ? "log" : "sessions", sessions: r ? r.sessions : null };
   });
 }
+
+/** Categories the yearly log counts as "Strength": gym, mobility, sauna, steam and other cardio. */
+export const LOG_STRENGTH_CATEGORIES: ReadonlySet<string> = new Set(["Strength", "Mobility", "Sauna", "Steam", "Unclassified"]);
+
+export interface LogCell {
+  distance_m: number | null;
+  seconds: number | null;
+}
+
+export interface LogRow {
+  year: number;
+  /** "log": the owner's yearly totals; "sessions": added up from recorded activities. */
+  from: "log" | "sessions";
+  run: LogCell;
+  bike: LogCell;
+  swim: LogCell;
+  strength: LogCell;
+  golf: LogCell;
+}
+
+const LOG_COLUMN: Record<string, keyof Omit<LogRow, "year" | "from">> = {
+  Running: "run",
+  Cycling: "bike",
+  Swimming: "swim",
+  Golf: "golf",
+};
+const logColumn = (category: string) => LOG_COLUMN[category] ?? (LOG_STRENGTH_CATEGORIES.has(category) ? "strength" : null);
+const emptyCell = (): LogCell => ({ distance_m: null, seconds: null });
+const addTo = (cell: LogCell, key: keyof LogCell, v: number | null | undefined) => {
+  if (v != null && Number.isFinite(v) && v > 0) cell[key] = (cell[key] ?? 0) + v;
+};
+
+/**
+ * One row per year for the yearly log table, newest first. Years with yearly totals use them;
+ * every other year with recorded activities is added up from those activities (recorded
+ * duration, else the set-based estimate). Unknown distance or time stays null, never 0.
+ */
+export function yearlyLogRows(acts: ActivityRow[], setsByAct: Map<string, SetTiming[]>, tz: string, totals: YearlyTotal[]): LogRow[] {
+  const rows = new Map<number, LogRow>();
+  const row = (year: number, from: LogRow["from"]) =>
+    rows.get(year) ?? rows.set(year, { year, from, run: emptyCell(), bike: emptyCell(), swim: emptyCell(), strength: emptyCell(), golf: emptyCell() }).get(year)!;
+  for (const t of totals) {
+    const col = logColumn(t.category);
+    if (!col) continue;
+    const r = row(t.year, "log");
+    addTo(r[col], "distance_m", t.distance_m);
+    addTo(r[col], "seconds", t.duration_seconds);
+  }
+  const logYears = new Set(rows.keys());
+  for (const a of acts) {
+    if (!a.completed) continue;
+    const year = Number(localDateKey(a.started_at, tz).slice(0, 4));
+    if (logYears.has(year)) continue;
+    const col = logColumn(a.category);
+    if (!col) continue;
+    const r = row(year, "sessions");
+    addTo(r[col], "seconds", activitySeconds(a, setsByAct.get(a.id))?.seconds);
+    const m = a.metrics ?? {};
+    const dist = col === "swim" ? m.total_distance_m : col === "run" || col === "bike" ? m.distance_m : null;
+    addTo(r[col], "distance_m", typeof dist === "number" ? dist : null);
+  }
+  return [...rows.values()].sort((a, b) => b.year - a.year);
+}
