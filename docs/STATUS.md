@@ -26,7 +26,7 @@ _Last updated: 2026-12-06 · branch `claude/workout-hq-handoff-l9pawk`_
 | Import of the real export (`WorkoutExport.csv`) | **Run on production 2026-12-06**: 11,489 raw rows (rows 1–11,489, 998 timestamps, one owner); 1,686 activities and 11,489 sets, 0 missing, 0 orphans, warm-ups 2/2, `ok = true`; re-running both steps inserted nothing; RLS checked on production (another user sees 0, anon denied) |
 | Foundation migration | **Applied to production 2026-12-06** after a full dry run on the exact production schema |
 | Fix: workout saves wrote `notes: null` into NOT NULL columns | fixed in app sync, API and import; e2e mock now enforces the constraint |
-| `/api/v1`: 15 endpoints, scoped bearer credentials, rate limit, idempotency, audit log, Zod validation, OpenAPI spec | build ✓; unauthenticated and invalid-token e2e ✓; **authenticated token paths not tested** (need the migration and secret key) |
+| `/api/v1`: 15 endpoints, scoped bearer credentials, rate limit, idempotency, audit log, Zod validation, OpenAPI spec | **verified on production 2026-12-06** with a temporary read-only credential: profile, activities, analytics summary, personal records, exercises, recovery, planned workouts all 200 on real data; missing scope 403; invalid and revoked tokens 401; every call audit-logged. Credential revoked afterwards. Write endpoints not exercised on production (no test data written) |
 | PWA: manifest, icons, apple-touch-icon, standalone, a service worker that caches static assets only, offline page, local data cleared on logout | manifest and sw e2e ✓; **not yet installed on a physical iPhone** |
 | Security: RLS migration, cross-user SQL test, security headers, gitleaks and CSV guard in CI | **RLS test not executed** (no dev database) |
 
