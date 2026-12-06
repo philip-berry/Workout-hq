@@ -13,6 +13,7 @@ Mapping (`src/lib/import/garmin.ts`):
 - swimming → Swimming, with the pool length/unit, distance and swim time, plus one summary set
 - running → Running (distance, cadence)
 - cycling → Cycling (indoor or outdoor)
+- golf → Golf (time and distance walked; Garmin scorecards come from a separate export)
 - hiking and paddling → Unclassified ("Hike", "Paddle"), since the app has no category for them
 
 Rows are written with `source = 'garmin'` and `external_id` = the Garmin activity id. Their `metrics.garmin` field records the sport, device, calories and the raw row number. Every file's raw summary is kept in `workout_import_rows` (`source = 'garmin_fit'`). Activities that follow each other within 30 minutes share `metrics.activity_group`, so a strength workout followed by an indoor ride counts as one session.

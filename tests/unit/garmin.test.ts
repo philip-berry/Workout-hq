@@ -56,6 +56,14 @@ describe("yearly log merge", () => {
   });
 });
 
+describe("garmin golf", () => {
+  it("maps Garmin golf activities to Golf with distance walked", () => {
+    const a = mapGarminSession({ file: "9.fit.gz", session: { start_time: "2021-06-05T13:00:00Z", sport: "golf", sub_sport: "generic", total_elapsed_time: 14400, total_distance: 7200 } });
+    expect(a).toMatchObject({ category: "Golf", title: "Golf", duration_seconds: 14400, metrics: { distance_walked_m: 7200 } });
+    expect(metricsByCategory.Golf.safeParse(a.metrics).success).toBe(true);
+  });
+});
+
 describe("garmin visits", () => {
   it("groups activities that follow each other within 30 minutes", async () => {
     const { garminVisits } = await import("@/lib/import/garmin");

@@ -71,6 +71,7 @@ const SPORT: Record<string, { category: AnyCategory; title: string }> = {
   hiking: { category: "Unclassified", title: "Hike" },
   walking: { category: "Unclassified", title: "Walk" },
   paddling: { category: "Unclassified", title: "Paddle" },
+  golf: { category: "Golf", title: "Golf" },
 };
 
 export function mapGarminSession(f: GarminFile): GarminActivity {
@@ -119,6 +120,9 @@ export function mapGarminSession(f: GarminFile): GarminActivity {
       avg_hr: hr(s.avg_heart_rate),
       max_hr: hr(s.max_heart_rate),
     };
+  } else if (category === "Golf") {
+    // Garmin golf activities carry time and distance walked; the scorecard is a separate export.
+    m = { distance_walked_m: r1(dist) };
   } else if (category === "Swimming") {
     const pool = pos(s.pool_length);
     const yards = (s.pool_length_unit ?? "").toLowerCase() === "statute";
