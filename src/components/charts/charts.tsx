@@ -20,7 +20,7 @@ export function WeeklyBars({ data, unit, color = "var(--chart-1)" }: { data: Poi
           <XAxis dataKey="label" {...axis} interval="preserveStartEnd" minTickGap={16} />
           <YAxis {...axis} width={44} allowDecimals={false} />
           <Tooltip {...tooltipStyle} formatter={(v) => [`${Number(v).toLocaleString("en-US", { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ""}`, ""]} separator="" />
-          <Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="value" isAnimationActive={false} fill={color} radius={[4, 4, 0, 0]} maxBarSize={22} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -36,7 +36,7 @@ export function TrendLine({ data, unit, color = "var(--chart-1)" }: { data: Poin
           <XAxis dataKey="label" {...axis} interval="preserveStartEnd" minTickGap={24} />
           <YAxis {...axis} width={44} domain={["auto", "auto"]} />
           <Tooltip {...tooltipStyle} formatter={(v) => [`${Number(v).toLocaleString("en-US", { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ""}`, ""]} separator="" />
-          <Line type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: color }} activeDot={{ r: 5, stroke: "var(--card)", strokeWidth: 2 }} connectNulls />
+          <Line isAnimationActive={false} type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: color }} activeDot={{ r: 5, stroke: "var(--card)", strokeWidth: 2 }} connectNulls />
         </LineChart>
       </ResponsiveContainer>
     </div>

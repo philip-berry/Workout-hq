@@ -31,8 +31,14 @@ export const blockInputSchema = z.object({
 });
 
 /** Activity-specific JSONB (`activities.metrics`). Unknown keys are rejected per category. */
+/** Keys written by the system (import grouping, Strava link), allowed on every category. */
+const SYSTEM_METRICS = {
+  activity_group: z.string().max(200).optional(),
+  strava: z.record(z.string(), z.unknown()).optional(),
+};
+
 export const metricsByCategory = {
-  Strength: z.object({}).strict(),
+  Strength: z.object({}).extend(SYSTEM_METRICS).strict(),
   Swimming: z
     .object({
       pool_length: z.number().positive().max(100).optional(),
@@ -42,6 +48,7 @@ export const metricsByCategory = {
       avg_hr: z.number().int().min(20).max(250).optional(),
       max_hr: z.number().int().min(20).max(250).optional(),
     })
+    .extend(SYSTEM_METRICS)
     .strict(),
   Cycling: z
     .object({
@@ -56,6 +63,7 @@ export const metricsByCategory = {
       avg_hr: z.number().int().min(20).max(250).optional(),
       max_hr: z.number().int().min(20).max(250).optional(),
     })
+    .extend(SYSTEM_METRICS)
     .strict(),
   Running: z
     .object({
@@ -66,6 +74,7 @@ export const metricsByCategory = {
       avg_hr: z.number().int().min(20).max(250).optional(),
       max_hr: z.number().int().min(20).max(250).optional(),
     })
+    .extend(SYSTEM_METRICS)
     .strict(),
   Mobility: z
     .object({
@@ -73,6 +82,7 @@ export const metricsByCategory = {
       pre_stiffness: z.number().int().min(1).max(5).optional(),
       post_stiffness: z.number().int().min(1).max(5).optional(),
     })
+    .extend(SYSTEM_METRICS)
     .strict(),
   Golf: z
     .object({
@@ -89,6 +99,7 @@ export const metricsByCategory = {
       putts: z.number().int().min(0).max(100).optional(),
       balls_hit: z.number().int().min(0).max(2000).optional(),
     })
+    .extend(SYSTEM_METRICS)
     .strict(),
   Sauna: z
     .object({
@@ -100,6 +111,7 @@ export const metricsByCategory = {
       feel_before: z.number().int().min(1).max(5).optional(),
       feel_after: z.number().int().min(1).max(5).optional(),
     })
+    .extend(SYSTEM_METRICS)
     .strict(),
   Steam: z
     .object({
@@ -111,6 +123,7 @@ export const metricsByCategory = {
       feel_before: z.number().int().min(1).max(5).optional(),
       feel_after: z.number().int().min(1).max(5).optional(),
     })
+    .extend(SYSTEM_METRICS)
     .strict(),
 } as const;
 

@@ -1,0 +1,115 @@
+import type { AnyCategory } from "@/lib/activities/categories";
+import { localDateKey } from "@/lib/dates";
+import type { ActivityRow } from "@/lib/workout/types";
+
+/** Minimal per-set timing info needed to estimate session time. */
+export interface SetTiming {
+  activity_id: string;
+  duration_seconds: number | null;
+}
+
+/** Seconds assumed per non-timed set (work + typical rest) when no duration was recorded. */
+export const SECONDS_PER_SET = 120;
+/** Cap on an estimated activity, so a huge logged session can't skew totals. */
+export const MAX_ESTIMATE_S = 3 * 3600;
+
+export interface TimeEstimate {
+  seconds: number;
+  /** true when derived from sets rather than a recorded duration. */
+  estimated: boolean;
+}
+
+/**
+ * Recorded duration when present; otherwise timed sets + SECONDS_PER_SET per non-timed set.
+ * Returns null when nothing is known (never 0 for unknown).
+ */
+export function activitySeconds(a: ActivityRow, sets: SetTiming[] | undefined): TimeEstimate | null {
+  if (a.duration_seconds != null && a.duration_seconds > 0) return { seconds: a.duration_seconds, estimated: false };
+  if (!sets?.length) return null;
+  let s = 0;
+  for (const x of sets) s += x.duration_seconds != null && x.duration_seconds > 0 ? x.duration_seconds : SECONDS_PER_SET;
+  return { seconds: Math.min(s, MAX_ESTIMATE_S), estimated: true };
+}
+
+/** One visit to the gym/pool/etc. Imported multi-category visits share metrics.activity_group. */
+export function visitKey(a: ActivityRow): string {
+  const g = a.metrics?.activity_group;
+  return typeof g === "string" && g ? g : a.id;
+}
+
+export interface Bucket {
+  key: string;
+  sessions: number;
+  /** Known hours (recorded + estimated). */
+  hours: number;
+  /** Portion of `hours` that is estimated. */
+  estimatedHours: number;
+  /** Activities with no time information at all. */
+  unknownTime: number;
+  activeDays: number;
+}
+
+export interface HistoryRollup {
+  years: Bucket[];
+  /** "YYYY-MM" -> bucket, every month that has data. */
+  months: Map<string, Bucket>;
+  /** "YYYY-MM-DD" -> { sessions, hours } */
+  days: Map<string, { sessions: number; hours: number }>;
+  /** year -> category -> { sessions, hours } */
+  categories: Map<string, Map<AnyCategory, { sessions: number; hours: number }>>;
+  firstDay: string | null;
+}
+
+interface Acc { visits: Set<string>; days: Set<string>; hours: number; est: number; unknown: number }
+const acc = (): Acc => ({ visits: new Set(), days: new Set(), hours: 0, est: 0, unknown: 0 });
+const toBucket = (key: string, a: Acc): Bucket => ({
+  key, sessions: a.visits.size, hours: a.hours, estimatedHours: a.est, unknownTime: a.unknown, activeDays: a.days.size,
+});
+
+export function historyRollup(acts: ActivityRow[], setsByAct: Map<string, SetTiming[]>, tz: string): HistoryRollup {
+  const years = new Map<string, Acc>();
+  const months = new Map<string, Acc>();
+  const days = new Map<string, { visits: Set<string>; hours: number }>();
+  const cats = new Map<string, Map<AnyCategory, { visits: Set<string>; hours: number }>>();
+  let firstDay: string | null = null;
+
+  for (const a of acts) {
+    if (!a.completed) continue;
+    const day = localDateKey(a.started_at, tz);
+    if (!firstDay || day < firstDay) firstDay = day;
+    const y = day.slice(0, 4);
+    const m = day.slice(0, 7);
+    const v = visitKey(a);
+    const t = activitySeconds(a, setsByAct.get(a.id));
+    const h = t ? t.seconds / 3600 : 0;
+    for (const [map, k] of [[years, y], [months, m]] as const) {
+      const b = map.get(k) ?? map.set(k, acc()).get(k)!;
+      b.visits.add(v);
+      b.days.add(day);
+      if (t) { b.hours += h; if (t.estimated) b.est += h; } else b.unknown++;
+    }
+    const d = days.get(day) ?? days.set(day, { visits: new Set(), hours: 0 }).get(day)!;
+    d.visits.add(v);
+    d.hours += h;
+    const cy = cats.get(y) ?? cats.set(y, new Map()).get(y)!;
+    const c = cy.get(a.category) ?? cy.set(a.category, { visits: new Set(), hours: 0 }).get(a.category)!;
+    c.visits.add(v);
+    c.hours += h;
+  }
+
+  return {
+    years: [...years.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, a]) => toBucket(k, a)),
+    months: new Map([...months.entries()].map(([k, a]) => [k, toBucket(k, a)])),
+    days: new Map([...days.entries()].map(([k, d]) => [k, { sessions: d.visits.size, hours: d.hours }])),
+    categories: new Map([...cats.entries()].map(([y, m]) => [y, new Map([...m.entries()].map(([c, x]) => [c, { sessions: x.visits.size, hours: x.hours }]))])),
+    firstDay,
+  };
+}
+
+/** The 12 months of a year, with empty buckets (sessions 0) for months without data. */
+export function monthsOfYear(r: HistoryRollup, year: string): Bucket[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const k = `${year}-${String(i + 1).padStart(2, "0")}`;
+    return r.months.get(k) ?? { key: k, sessions: 0, hours: 0, estimatedHours: 0, unknownTime: 0, activeDays: 0 };
+  });
+}

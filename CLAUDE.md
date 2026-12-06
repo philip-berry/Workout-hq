@@ -12,6 +12,7 @@ Next 16 differs from older versions: `middleware` is now `src/proxy.ts`; read `n
 - `src/app/api/v1/*` external API (wrapper: `src/lib/api/handler.ts`) · spec: `public/openapi.yaml`
 - `src/lib/workout/` draft model, offline store + sync, mapping draft ⇄ rows, timers
 - `src/lib/analytics/` volume/e1RM/PRs, swim, summaries, readiness (pure, unit-tested)
+- `src/lib/integrations/` Strava mapping/dedupe (pure) + server client · `src/components/recovery` muscle body map
 - `src/lib/import/` CSV parse/validate, classify, normalize (pure; also used by `scripts/import-check.ts`)
 - `src/lib/validation/schemas.ts` Zod schemas, including per-category `activities.metrics`
 - `supabase/migrations/` additive migrations · `supabase/tests/` RLS isolation SQL
@@ -33,7 +34,7 @@ Next 16 differs from older versions: `middleware` is now `src/proxy.ts`; read `n
 - The app must keep working on the pre-migration schema: feature-detect with `hasFoundationMigration()`.
 
 ## Security
-- Browser uses only the publishable key + user session (RLS). `SUPABASE_SECRET_KEY` is server-only (`src/lib/supabase/admin.ts`, `import "server-only"`), used only by `/api/v1` with explicit `.eq("user_id", ctx.userId)` on every query.
+- Browser uses only the publishable key + user session (RLS). `SUPABASE_SECRET_KEY` is server-only (`src/lib/supabase/admin.ts`, `import "server-only"`), used only by `/api/v1` and `/api/integrations/*` (Strava OAuth, sync, webhook) with an explicit `.eq("user_id", …)` on every query. Strava tokens are AES-GCM encrypted in `integration_tokens` (RLS on, no policies).
 - Never commit secrets, `.env*` (except `.env.example`), CSVs, health data or DB exports. CI runs gitleaks and blocks tracked CSVs.
 - API credentials: `whq_` tokens, only SHA-256 stored, scoped, revocable; writes support `Idempotency-Key`; integration calls are audit-logged.
 

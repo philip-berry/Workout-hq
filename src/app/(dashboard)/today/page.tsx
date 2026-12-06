@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Flame, HeartPulse, Play, Plus } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { ActivityList } from "@/components/common/activity-list";
+import { MuscleRecoveryCard } from "@/components/recovery/muscle-recovery";
 import { CategoryDot, Empty, Section, Stat, fmt } from "@/components/common/ui-bits";
 import { useUser } from "@/components/providers";
 import { useStartWorkout } from "@/hooks/use-start-workout";
@@ -105,6 +106,10 @@ export default function TodayPage() {
           </span>
         </Link>
       )}
+
+      <Section title="Recovery">
+        <MuscleRecoveryCard />
+      </Section>
 
       <Section title="This week">
         <div className="grid grid-cols-2 gap-2">

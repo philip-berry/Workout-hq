@@ -12,6 +12,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { API_SCOPES, generateToken, sha256Hex } from "@/lib/api/tokens";
 import type { Prefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
+import { ConnectedApps } from "@/components/settings/connected-apps";
 
 function Seg<T extends string>({ value, options, onChange }: { value: T; options: Array<[T, string]>; onChange: (v: T) => void }) {
   return (
@@ -63,6 +64,10 @@ export default function SettingsPage() {
           <Link href="/settings/import" className="flex h-14 items-center gap-3 rounded-2xl bg-card px-4 font-medium"><Upload className="size-5" /> Import workout history (CSV)<ChevronRight className="ml-auto size-4 text-muted-foreground" /></Link>
           <ExportButton userId={user.id} />
         </div>
+      </Section>
+
+      <Section title="Connected apps">
+        <ConnectedApps />
       </Section>
 
       <Section title="External AI access">

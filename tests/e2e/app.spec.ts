@@ -115,3 +115,44 @@ test("recovery check-in saves to the existing table", async ({ page }) => {
   expect(db.recovery_checkins).toHaveLength(1);
   expect(db.recovery_checkins[0].energy).toBe(3);
 });
+
+async function seedStrength() {
+  const H = { "content-type": "application/json", authorization: "Bearer e2e-access-token", apikey: "x" };
+  const user_id = "11111111-1111-4111-8111-111111111111";
+  const id = "22222222-2222-4222-8222-222222222222";
+  await fetch(`${MOCK}/rest/v1/activities`, { method: "POST", headers: H, body: JSON.stringify({ id, user_id, category: "Strength", title: "Legs", started_at: new Date(Date.now() - 3600_000).toISOString(), duration_seconds: null, completed: true, metrics: {}, notes: "" }) });
+  const sets = Array.from({ length: 6 }, (_, i) => ({ id: `33333333-3333-4333-8333-33333333333${i}`, user_id, activity_id: id, exercise: "Back Squat", position: i, reps: 5, weight_kg: 100, duration_seconds: null, distance_m: null, metrics: { set_type: "working", block_kind: "weighted" }, notes: "" }));
+  await fetch(`${MOCK}/rest/v1/activity_sets`, { method: "POST", headers: H, body: JSON.stringify(sets) });
+}
+
+test("recovery body map reflects logged sets; history overview and Today card render", async ({ page }) => {
+  await seedStrength();
+  await signIn(page);
+  await expect(page.getByText("Muscle recovery")).toBeVisible();
+  await page.goto("/recovery");
+  await expect(page.getByText("Days since last workout")).toBeVisible();
+  const quadsRow = page.getByRole("row", { name: /Quads/ });
+  await expect(quadsRow).toBeVisible();
+  const pct = Number((await quadsRow.locator("td").last().innerText()).replace("%", ""));
+  expect(pct).toBeLessThan(90);
+  await page.getByRole("button", { name: "Quads" }).first().click({ force: true });
+  await expect(page.getByText("Fully fresh in")).toBeVisible();
+
+  await page.goto("/history");
+  await expect(page.getByText("Sessions by year")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /by month/ })).toBeVisible();
+  await page.getByRole("tab", { name: "Hours" }).click();
+  await expect(page.getByText("Hours by year")).toBeVisible();
+  await page.getByRole("tab", { name: "List" }).click();
+  await expect(page.getByText("Legs")).toBeVisible();
+});
+
+test("strava webhook handshake is refused without configuration; settings degrades gracefully", async ({ page, request }) => {
+  const r = await request.get("/api/integrations/strava/webhook?hub.mode=subscribe&hub.verify_token=x&hub.challenge=abc");
+  expect(r.status()).toBe(403);
+  const sync = await request.post("/api/integrations/strava/sync", { data: {} });
+  expect(sync.status()).toBe(401);
+  await signIn(page);
+  await page.goto("/settings");
+  await expect(page.getByText("Needs the integrations database migration")).toBeVisible();
+});

@@ -14,6 +14,7 @@ import { addDays, todayKey } from "@/lib/dates";
 import { getSupabase } from "@/lib/supabase/client";
 import { recoveryCreateSchema } from "@/lib/validation/schemas";
 import { cn } from "@/lib/utils";
+import { MuscleRecoveryPanel } from "@/components/recovery/muscle-recovery";
 
 const CORE = [
   { key: "energy", label: "Energy", hint: "1 = exhausted · 5 = fully charged" },
@@ -74,8 +75,9 @@ export default function RecoveryPage() {
   return (
     <div>
       <PageHeader title="Recovery" />
+      <MuscleRecoveryPanel />
       {ready && latest && (
-        <div className="rounded-2xl bg-card p-4">
+        <div className="mt-3 rounded-2xl bg-card p-4">
           <div className="flex items-end justify-between">
             <div>
               <p className="text-xs font-medium text-muted-foreground">Readiness estimate · {latest.date === today ? "today" : latest.date}</p>

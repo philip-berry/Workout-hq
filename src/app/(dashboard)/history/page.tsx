@@ -1,6 +1,7 @@
 "use client";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, List, Search } from "lucide-react";
+import { BarChart3, CalendarDays, ChevronLeft, ChevronRight, List, Search } from "lucide-react";
+import { HistoryOverview } from "@/components/history/history-overview";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { ActivityList } from "@/components/common/activity-list";
@@ -17,7 +18,7 @@ const PAGE = 30;
 export default function HistoryPage() {
   const { prefs } = useUser();
   const tz = prefs.timezone;
-  const [view, setView] = useState<"list" | "calendar">("list");
+  const [view, setView] = useState<"overview" | "list" | "calendar">("overview");
   const [cat, setCat] = useState<AnyCategory | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -47,15 +48,17 @@ export default function HistoryPage() {
 
   return (
     <div>
-      <PageHeader
-        title="History"
-        action={
-          <button type="button" aria-label={view === "list" ? "Calendar view" : "List view"} onClick={() => setView(view === "list" ? "calendar" : "list")} className="flex size-10 items-center justify-center rounded-full bg-secondary">
-            {view === "list" ? <CalendarDays className="size-5" /> : <List className="size-5" />}
+      <PageHeader title="History" />
+      <div className="mb-4 flex gap-1 rounded-xl bg-secondary p-1" role="tablist" aria-label="History view">
+        {([["overview", "Overview", BarChart3], ["list", "List", List], ["calendar", "Calendar", CalendarDays]] as const).map(([k, label, Icon]) => (
+          <button key={k} role="tab" type="button" aria-selected={view === k} onClick={() => setView(k)} className={cn("flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-medium", view === k ? "bg-background shadow" : "text-muted-foreground")}>
+            <Icon className="size-4" />{label}
           </button>
-        }
-      />
-      {view === "calendar" ? (
+        ))}
+      </div>
+      {view === "overview" ? (
+        <HistoryOverview tz={tz} />
+      ) : view === "calendar" ? (
         <CalendarView tz={tz} onPickDay={(d) => { setFrom(d); setTo(d); setView("list"); }} />
       ) : (
         <>

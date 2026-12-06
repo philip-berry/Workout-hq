@@ -27,11 +27,15 @@ _Last updated: 2026-12-06 · branch `claude/workout-hq-handoff-l9pawk`_
 | Foundation migration | **Applied to production 2026-12-06** after a full dry run on the exact production schema |
 | Fix: workout saves wrote `notes: null` into NOT NULL columns | fixed in app sync, API and import; e2e mock now enforces the constraint |
 | `/api/v1`: 15 endpoints, scoped bearer credentials, rate limit, idempotency, audit log, Zod validation, OpenAPI spec | **verified on production 2026-12-06** with a temporary read-only credential: profile, activities, analytics summary, personal records, exercises, recovery, planned workouts all 200 on real data; missing scope 403; invalid and revoked tokens 401; every call audit-logged. Credential revoked afterwards. Write endpoints not exercised on production (no test data written) |
+| Muscle recovery (2026-12-06): exercise→muscle map covering all 315 production exercise names (stretches intentionally map to none), decay model (τ 30 h, warm-ups 30%, cardio by duration), original front/back SVG body map with Recovery / Last-7-days views, per-muscle table, days since last workout, fresh groups; daily card on Today | unit ✓ (8); e2e ✓; screenshots checked |
+| History overview (default History view): sessions and hours by year, selected year by month, YTD vs last year, active days, per week, 12-month calendar heatmap, category mix | unit ✓ (5); e2e ✓. **Hours are estimates**: no imported session has a recorded duration, so time = timed sets + 2 min per set, capped at 3 h, and is labelled as such |
+| Analytics additions: when you train (weekday), muscle balance (working sets per muscle), most-trained exercises | built; screenshot checked |
+| Strava sync: OAuth connect, encrypted token storage, recent sync, full-history backfill, webhook (create/update/delete/deauth, verified against Strava before acting), open-app safety-net sync, dedupe and enrich against imported or live-logged sessions, disconnect | unit ✓ (6, mapping and dedupe); e2e ✓ (handshake refused without config, auth required, Settings degrades without the migration). Migration `20261206170000_integrations` **applied to production 2026-12-06** (tokens table: RLS on, 0 policies, not readable by authenticated or anon). **Not yet exercised against the real Strava API**: needs the owner's Strava app and env vars (`docs/strava.md`) |
 | PWA: manifest, icons, apple-touch-icon, standalone, a service worker that caches static assets only, offline page, local data cleared on logout | manifest and sw e2e ✓; **not yet installed on a physical iPhone** |
 | Security: RLS migration, cross-user SQL test, security headers, gitleaks and CSV guard in CI | **RLS test not executed** (no dev database) |
 
 ## Test results (this commit)
-- `npm run typecheck` ✓ · `npm run lint` ✓ (0 problems) · `npm test` ✓ 7 files / 24 tests · `npm run build` ✓ · `npm run test:e2e` ✓ 5/5 (swim locator race fixed)
+- `npm run typecheck` ✓ · `npm run lint` ✓ (0 problems) · `npm test` ✓ 10 files / 43 tests · `npm run build` ✓ · `npm run test:e2e` ✓ 7/7
 
 ## Remaining
 1. Done: foundation migration applied (2026-12-06).
@@ -41,7 +45,8 @@ _Last updated: 2026-12-06 · branch `claude/workout-hq-handoff-l9pawk`_
 5. Test authenticated API paths with a real credential, and run the RLS isolation SQL on a dev database.
 6. Add e2e coverage for cycling, running, mobility, golf, steam, edit and repeat, and the import UI.
 7. Missing from the handoff, not yet built: training-plan management UI, planned vs completed comparison view, self-service account deletion, exercise alias management UI, custom exercise persistence (custom names already work through history), migration of legacy `workout_sessions`.
-8. Future phases: React Native/Expo, Apple Health, native notifications and background timers. **None of these are implemented, and Apple Health sync does not work.**
+8. Future phases: React Native/Expo, native notifications and background timers. Apple Health workouts arrive via Strava (`docs/strava.md`); sleep, HRV and resting HR are not synced.
+9. **Owner: create the Strava API app and set `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_WEBHOOK_VERIFY_TOKEN` in Vercel**, then Settings → Connect with Strava.
 
 ## Known limitations
 - iOS may suspend the PWA. Timers stay correct because they are timestamp-based, but there are no lock-screen or background alerts.

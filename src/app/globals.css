@@ -138,6 +138,15 @@
   --cat-golf: oklch(0.74 0.12 125);
   --cat-sauna: oklch(0.72 0.17 45);
   --cat-steam: oklch(0.78 0.06 220);
+  /* Muscle load: one hue, mixed with a neutral body tone (sequential scale) */
+  --load: oklch(0.63 0.2 32);
+  --body: oklch(0.86 0.006 250);
+  --body-joint: oklch(0.92 0.004 250);
+}
+.dark {
+  --load: oklch(0.72 0.17 35);
+  --body: oklch(0.36 0.01 250);
+  --body-joint: oklch(0.28 0.008 250);
 }
 
 @layer base {

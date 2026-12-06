@@ -13,6 +13,8 @@ import { addDays, localDateKey, todayKey, weekStartKey } from "@/lib/dates";
 import { kgToDisplay, metersToDisplay, metersToSwim } from "@/lib/units";
 import type { ActivityRow, ActivitySetRow } from "@/lib/workout/types";
 import { cn } from "@/lib/utils";
+import { ValueBars } from "@/components/charts/history-charts";
+import { MUSCLES, MUSCLE_LABEL, setsByMuscle } from "@/lib/analytics/muscles";
 
 const PERIODS = [
   { key: "week", label: "Week", days: 7 },
@@ -40,6 +42,10 @@ export default function AnalyticsPage() {
   const sets = useQuery({ queryKey: ["analytics-sets", setIds], queryFn: () => fetchSetsForActivities(setIds), enabled: acts.isSuccess });
   const bySet = useMemo(() => setsByActivity(sets.data ?? []), [sets.data]);
   const s = summarize(inRange, bySet, tz);
+  const strengthSets = useMemo(() => {
+    const ids = new Set(inRange.filter((a) => a.category === "Strength").map((a) => a.id));
+    return (sets.data ?? []).filter((x) => ids.has(x.activity_id));
+  }, [inRange, sets.data]);
 
   const weeks = useMemo(() => {
     const start = inRange.length ? weekStartKey(localDateKey(inRange.at(-1)!.started_at, tz)) : weekStartKey(today);
@@ -90,6 +96,13 @@ export default function AnalyticsPage() {
           <Section title="Activity distribution">
             <div className="rounded-2xl bg-card p-4"><LabeledBars rows={distribution} /></div>
           </Section>
+
+          <Section title="When you train">
+            <div className="rounded-2xl bg-card p-3"><ValueBars data={weekdayBars(inRange, tz)} unit="activities" height={160} /></div>
+          </Section>
+
+          {hasAny("Strength") && <MuscleBalance sets={strengthSets} />}
+          {hasAny("Strength") && <TopExercises sets={strengthSets} />}
 
           {hasAny("Strength") && (
             <Section title={`Strength · weekly volume (${u.weight})`}>
@@ -230,6 +243,46 @@ function GolfSummary({ acts }: { acts: ActivityRow[] }) {
       </div>
       {trend.length >= 2 && <div className="mt-3 rounded-2xl bg-card p-3"><TrendLine data={trend} color="var(--cat-golf)" /></div>}
       <p className="mt-2 text-xs text-muted-foreground">Scores only — not an official handicap.</p>
+    </Section>
+  );
+}
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function weekdayBars(acts: ActivityRow[], tz: string) {
+  const c = [0, 0, 0, 0, 0, 0, 0];
+  for (const a of acts) c[(new Date(`${localDateKey(a.started_at, tz)}T12:00:00Z`).getUTCDay() + 6) % 7]++;
+  return WEEKDAYS.map((d, i) => ({ key: d, label: d.slice(0, 2), value: c[i] }));
+}
+
+function MuscleBalance({ sets }: { sets: ActivitySetRow[] }) {
+  const rows = useMemo(() => {
+    const m = setsByMuscle(sets);
+    return MUSCLES.filter((k) => m[k] > 0)
+      .sort((a, b) => m[b] - m[a])
+      .map((k) => ({ label: MUSCLE_LABEL[k], value: m[k], color: "var(--cat-strength)", display: `${fmt(m[k], 0)} sets` }));
+  }, [sets]);
+  if (!rows.length) return null;
+  return (
+    <Section title="Muscle balance · working sets">
+      <div className="rounded-2xl bg-card p-4">
+        <LabeledBars rows={rows} />
+        <p className="mt-3 text-xs text-muted-foreground">Primary muscles count a full set, secondary muscles part of one. Warm-ups are excluded.</p>
+      </div>
+    </Section>
+  );
+}
+
+function TopExercises({ sets }: { sets: ActivitySetRow[] }) {
+  const rows = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const s of sets) if (setType(s) !== "warmup") c.set(s.exercise, (c.get(s.exercise) ?? 0) + 1);
+    return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
+      .map(([n, v]) => ({ label: n, value: v, color: "var(--cat-strength)", display: `${v} sets` }));
+  }, [sets]);
+  if (!rows.length) return null;
+  return (
+    <Section title="Most-trained exercises">
+      <div className="rounded-2xl bg-card p-4"><LabeledBars rows={rows} /></div>
     </Section>
   );
 }

@@ -155,3 +155,15 @@ export async function deleteActivity(id: string, userId: string) {
   const a = await db.from("activities").delete().eq("id", id).eq("user_id", userId);
   if (a.error) throw new Error(a.error.message);
 }
+
+/** activity_id + duration for every set (used to estimate session time). Paged, ~12 requests for 11k sets. */
+export async function fetchAllSetTimings(): Promise<Array<{ activity_id: string; duration_seconds: number | null }>> {
+  const out: Array<{ activity_id: string; duration_seconds: number | null }> = [];
+  for (let offset = 0; offset < 200000; offset += 1000) {
+    const r = await getSupabase().from("activity_sets").select("activity_id,duration_seconds").order("id").range(offset, offset + 999);
+    const rows = check(r) as Array<{ activity_id: string; duration_seconds: number | null }>;
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
