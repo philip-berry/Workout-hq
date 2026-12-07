@@ -1,11 +1,15 @@
 import type { AnyCategory } from "@/lib/activities/categories";
 import { localDateKey } from "@/lib/dates";
+import { setDistanceM } from "./summary";
 import type { ActivityRow } from "@/lib/workout/types";
 
 /** Minimal per-set timing info needed to estimate session time. */
 export interface SetTiming {
   activity_id: string;
   duration_seconds: number | null;
+  /** Optional: lets yearly totals fall back to set distances when the activity has none. */
+  distance_m?: number | null;
+  reps?: number | null;
 }
 
 /** Seconds assumed per non-timed set (work + typical rest) when no duration was recorded. */
@@ -215,9 +219,11 @@ export function yearlyLogRows(acts: ActivityRow[], setsByAct: Map<string, SetTim
     if (!col) continue;
     const r = row(year, "sessions");
     addTo(r[col], "seconds", activitySeconds(a, setsByAct.get(a.id))?.seconds);
+    if (col !== "run" && col !== "bike" && col !== "swim") continue;
     const m = a.metrics ?? {};
-    const dist = col === "swim" ? m.total_distance_m : col === "run" || col === "bike" ? m.distance_m : null;
-    addTo(r[col], "distance_m", typeof dist === "number" ? dist : null);
+    const dist = col === "swim" ? m.total_distance_m : m.distance_m;
+    if (typeof dist === "number") addTo(r[col], "distance_m", dist);
+    else for (const st of setsByAct.get(a.id) ?? []) addTo(r[col], "distance_m", setDistanceM({ distance_m: st.distance_m ?? null, reps: st.reps }));
   }
   return [...rows.values()].sort((a, b) => b.year - a.year);
 }

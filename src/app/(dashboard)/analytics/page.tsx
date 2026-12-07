@@ -8,6 +8,7 @@ import { useUser } from "@/components/providers";
 import { CATEGORY_META, type AnyCategory } from "@/lib/activities/categories";
 import { fetchAllActivities, fetchSetsForActivities } from "@/lib/data/queries";
 import { estimateOneRepMax } from "@/lib/analytics/strength";
+import { activitySeconds } from "@/lib/analytics/history";
 import { activityDistanceM, setKind, setType, setsByActivity, strengthVolumeKg, summarize, weeklySeries } from "@/lib/analytics/summary";
 import { addDays, localDateKey, todayKey, weekStartKey } from "@/lib/dates";
 import { kgToDisplay, metersToDisplay, metersToSwim } from "@/lib/units";
@@ -38,7 +39,7 @@ export default function AnalyticsPage() {
     const startKey = p.days ? addDays(today, -p.days + 1) : "0000";
     return (acts.data ?? []).filter((a) => localDateKey(a.started_at, tz) >= startKey);
   }, [acts.data, p.days, today, tz]);
-  const setIds = inRange.filter((a) => ["Strength", "Swimming", "Running", "Cycling"].includes(a.category)).map((a) => a.id);
+  const setIds = inRange.filter((a) => ["Strength", "Swimming", "Running", "Cycling", "Mobility"].includes(a.category)).map((a) => a.id);
   const sets = useQuery({ queryKey: ["analytics-sets", setIds], queryFn: () => fetchSetsForActivities(setIds), enabled: acts.isSuccess });
   const bySet = useMemo(() => setsByActivity(sets.data ?? []), [sets.data]);
   const s = summarize(inRange, bySet, tz);
@@ -132,7 +133,9 @@ export default function AnalyticsPage() {
           )}
           {(["Mobility", "Sauna", "Steam"] as const).filter(hasAny).map((c) => (
             <Section key={c} title={`${CATEGORY_META[c].label} · weekly minutes`}>
-              <div className="rounded-2xl bg-card p-3"><WeeklyBars data={series((a) => (a.duration_seconds != null ? a.duration_seconds / 60 : null), c)} unit="min" color={`var(--cat-${c.toLowerCase()})`} /></div>
+              <div className="rounded-2xl bg-card p-3"><WeeklyBars data={series((a) => { const t = activitySeconds(a, bySet.get(a.id)); return t ? t.seconds / 60 : null; }, c)} unit="min" color={`var(--cat-${c.toLowerCase()})`} />
+                {c === "Mobility" && <p className="px-1 text-xs text-muted-foreground">Recorded time where there is one; otherwise 2 minutes per set (foam rolling, stretches) or the set&apos;s own time.</p>}
+              </div>
             </Section>
           ))}
           {hasAny("Golf") && <GolfSummary acts={inRange.filter((a) => a.category === "Golf")} />}

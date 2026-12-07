@@ -30,10 +30,19 @@ export function setType(s: ActivitySetRow): SetType {
   return (s.metrics?.set_type as SetType) ?? (s.metrics?.is_warmup ? "warmup" : "working");
 }
 
+/**
+ * Distance a set covered. Imported sets sometimes record the distance of one rep with a rep
+ * count (Fitbod swims: 25 m × 20 lengths), so reps > 1 multiply; app swim sets are one rep each.
+ */
+export function setDistanceM(s: { distance_m: number | null; reps?: number | null }): number | null {
+  if (s.distance_m == null || !(s.distance_m > 0)) return null;
+  return s.distance_m * (s.reps != null && s.reps > 1 ? s.reps : 1);
+}
+
 export function activityDistanceM(a: ActivityRow, sets: ActivitySetRow[] = []): number | null {
   const m = a.metrics ?? {};
-  if (a.category === "Swimming") return num(m.total_distance_m) ?? sumKnown(sets.map((s) => s.distance_m));
-  if (a.category === "Running" || a.category === "Cycling") return num(m.distance_m) ?? sumKnown(sets.map((s) => s.distance_m));
+  if (a.category === "Swimming") return num(m.total_distance_m) ?? sumKnown(sets.map(setDistanceM));
+  if (a.category === "Running" || a.category === "Cycling") return num(m.distance_m) ?? sumKnown(sets.map(setDistanceM));
   return null;
 }
 

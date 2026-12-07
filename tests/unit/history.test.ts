@@ -73,3 +73,19 @@ describe("yearlyLogRows", () => {
     expect(rows[1].run).toEqual({ distance_m: 2_000_000, seconds: 360_000 });
   });
 });
+
+describe("yearlyLogRows set distances", () => {
+  it("falls back to set distances (reps × per-rep distance) when the activity has none", () => {
+    const acts = [
+      act({ id: "sw", category: "Swimming", started_at: "2026-06-10T15:00:00Z", duration_seconds: null }),
+      act({ id: "rn", category: "Running", started_at: "2026-06-11T15:00:00Z", duration_seconds: null }),
+    ];
+    const sets = new Map<string, SetTiming[]>([
+      ["sw", [{ activity_id: "sw", duration_seconds: 1005, distance_m: 25, reps: 36 }]],
+      ["rn", [{ activity_id: "rn", duration_seconds: 1800, distance_m: 5000, reps: null }, { activity_id: "rn", duration_seconds: 600, distance_m: null, reps: null }]],
+    ]);
+    const [y] = yearlyLogRows(acts, sets, "America/New_York", []);
+    expect(y.swim).toEqual({ distance_m: 900, seconds: 1005 });
+    expect(y.run).toEqual({ distance_m: 5000, seconds: 2400 });
+  });
+});

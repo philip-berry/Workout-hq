@@ -157,11 +157,12 @@ export async function deleteActivity(id: string, userId: string) {
 }
 
 /** activity_id + duration for every set (used to estimate session time). Paged, ~12 requests for 11k sets. */
-export async function fetchAllSetTimings(): Promise<Array<{ activity_id: string; duration_seconds: number | null }>> {
-  const out: Array<{ activity_id: string; duration_seconds: number | null }> = [];
+type SetTimingRow = { activity_id: string; duration_seconds: number | null; distance_m: number | null; reps: number | null };
+export async function fetchAllSetTimings(): Promise<SetTimingRow[]> {
+  const out: SetTimingRow[] = [];
   for (let offset = 0; offset < 200000; offset += 1000) {
-    const r = await getSupabase().from("activity_sets").select("activity_id,duration_seconds").order("id").range(offset, offset + 999);
-    const rows = check(r) as Array<{ activity_id: string; duration_seconds: number | null }>;
+    const r = await getSupabase().from("activity_sets").select("activity_id,duration_seconds,distance_m,reps").order("id").range(offset, offset + 999);
+    const rows = (check(r) as SetTimingRow[]).map((x) => ({ ...x, distance_m: x.distance_m == null ? null : Number(x.distance_m) }));
     out.push(...rows);
     if (rows.length < 1000) break;
   }
